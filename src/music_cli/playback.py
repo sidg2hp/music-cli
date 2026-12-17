@@ -53,7 +53,9 @@ def continuous(q):
             current = q.tracks[q.index]
             following = q.tracks[q.index + 1] if q.index + 1 < len(q.tracks) else None
             if following and following.kind == "track" and following.id.startswith("local:"):
-                player.ipc.send("loadfile", following.id.removeprefix("local:"), "append")
+                player.ipc.send(
+                    "loadfile", following.id.removeprefix("local:"), "append-play", request_id=1
+                )
             else:
                 following = None
             media = probe(Path(current.id.removeprefix("local:")))
@@ -94,6 +96,7 @@ def run_queue(sources, tracks, quality, repeat="off", shuffle=False, session=Non
                     and track.kind == "track"
                     and track.id.startswith("local:")
                     and q.index + 1 < len(q.tracks)
+                    and q.tracks[q.index + 1].kind == "track"
                     and q.tracks[q.index + 1].id.startswith("local:")
                 ):
                     action = continuous(q)

@@ -131,7 +131,7 @@ def test_continuous_playback(tmp_path, monkeypatch):
         p = tmp_path / f"{i}.wav"
         with wave.open(str(p), "wb") as w:
             w.setparams((1, 2, 16000, 0, "NONE", ""))
-            w.writeframes(bytes(32000))
+            w.writeframes(bytes(32000 if i != 1 else 320))
         tracks.append(Track("local:" + str(p), str(i)))
     real = playback.Player
     players = []
