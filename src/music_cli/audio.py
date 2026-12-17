@@ -39,3 +39,27 @@ def probe(path: Path) -> Media:
         )
     except (OSError, ValueError, subprocess.SubprocessError, KeyError):
         return fallback
+
+
+def select(formats: list[Media], quality: str) -> Media:
+    from .errors import MusicError
+
+    if not formats:
+        raise MusicError("No audio streams available.")
+    if quality in {"ask", "best"}:
+        return formats[0]
+    if quality == "lossless":
+        for m in formats:
+            if m.lossless:
+                return m
+    lossy = [m for m in formats if not m.lossless]
+    if quality == "high" and lossy:
+        return lossy[0]
+    if quality in {"medium", "low"}:
+        known = [m for m in lossy if m.kbps]
+        if known:
+            return min(known, key=lambda m: abs(m.kbps - (128 if quality == "medium" else 64)))
+    for m in formats:
+        if m.kbps and quality == f"{m.kbps}k":
+            return m
+    raise MusicError("Requested quality unavailable. Try --quality best or ask.")
