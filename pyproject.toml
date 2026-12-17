@@ -34,6 +34,11 @@ dev = [
 [project.scripts]
 music = 'music_cli.__main__:main'
 
+[project.optional-dependencies]
+catalogue = [
+    "ytmusicapi>=1.12.4",
+]
+
 [tool.ruff]
 line-length = 96
 
