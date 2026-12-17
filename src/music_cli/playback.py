@@ -34,12 +34,14 @@ def play_one(sources: Registry, t: Track, quality: str) -> str:
     raise MusicError("Playback failed. Try a different quality.")
 
 
-def run_queue(sources, tracks, quality):
+def run_queue(sources, tracks, quality, repeat="off"):
     from .queueing import Queue, active
 
     if not tracks:
         raise MusicError("No playable tracks.")
-    q = Queue(tracks.copy())
+    if repeat not in {"off", "track", "queue"}:
+        raise MusicError("Choose repeat off, track or queue.")
+    q = Queue(tracks.copy(), repeat=repeat)
     token = active.set(q)
     try:
         while True:

@@ -8,16 +8,25 @@ from .models import Track
 class Queue:
     tracks: list[Track]
     index: int = 0
+    repeat: str = "off"
+    failures: int = 0
 
     def advance(self, action):
         if action in {"quit", "back"}:
             return False
+        self.failures = self.failures + 1 if action == "skip" else 0
+        if self.failures >= len(self.tracks):
+            return False
+        if action == "finished" and self.repeat == "track":
+            return True
         if action == "jump":
             return True
         if action == "previous":
             self.index = max(0, self.index - 1)
             return True
         self.index += 1
+        if self.repeat == "queue":
+            self.index %= len(self.tracks)
         return self.index < len(self.tracks)
 
 

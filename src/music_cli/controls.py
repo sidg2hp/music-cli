@@ -27,6 +27,8 @@ def command(key, state, send):
         send("set_property", "volume", min(100, max(0, value)))
     if key in ("n", "p", "a", "c-i"):
         state.outcome = {"n": "next", "p": "previous", "a": "add", "c-i": "queue"}[key]
+    if key == "r" and (q := active.get()):
+        q.repeat = {"off": "track", "track": "queue", "queue": "off"}[q.repeat]
     if key == "h":
         state.help = not state.help
     if key == "escape":
@@ -65,6 +67,7 @@ def control(player, t, m):
         command(event.key_sequence[0].key, state, ipc.send)
 
     for key in (
+        "r",
         "n",
         "p",
         "a",
@@ -90,10 +93,15 @@ def control(player, t, m):
             app.exit()
 
     def draw():
-        return render(t, m, state) + (
-            "\n← → seek 5s · Shift 30s · ↑ ↓ volume · m mute\nEsc back · h close help"
-            if state.help
-            else "\nSpace pause · n/p skip · a add · Tab queue · h help   q quit"
+        q = active.get()
+        return (
+            render(t, m, state)
+            + (f"   {q.index + 1}/{len(q.tracks)} · repeat {q.repeat}" if q else "")
+            + (
+                "\n← → seek 5s · Shift 30s · ↑ ↓ volume · m mute\nEsc back · h close help"
+                if state.help
+                else "\nSpace pause · n/p skip · a add · Tab queue · h help   q quit"
+            )
         )
 
     app: Application[None] = Application(
