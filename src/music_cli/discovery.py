@@ -30,6 +30,10 @@ def registry():
             sources.add(YouTube())
         except MusicError as e:
             notice(str(e), True)
+    if cfg.plugins:
+        from .plugins import register
+
+        register(sources, cfg.plugins)
     return sources
 
 

@@ -135,3 +135,38 @@ async def test_audius(monkeypatch):
         await p.formats(t)
     with pytest.raises(MusicError, match="Invalid"):
         await p.get("audius:../abc")
+
+
+def test_plugin_allowlist(monkeypatch):
+    from types import SimpleNamespace
+
+    from music_cli.config import config
+    from music_cli.discovery import registry
+
+    loaded = []
+
+    def entry(name, factory):
+        def load():
+            loaded.append(name)
+            return factory
+
+        return SimpleNamespace(name=name, load=load)
+
+    def broken():
+        raise RuntimeError("secret")
+
+    entries = [
+        entry("local", Fake),
+        entry("fake", Fake),
+        entry("disabled", Fake),
+        entry("broken", broken),
+        entry("duplicate", Fake),
+        entry("duplicate", Fake),
+    ]
+    monkeypatch.setattr("music_cli.plugins.entry_points", lambda **kw: entries)
+    assert "fake" not in registry() and not loaded
+    config("set", "search.plugins", '["broken","local","duplicate","fake","fake"]')
+    sources = registry()
+    assert loaded == ["broken", "fake"]
+    assert isinstance(sources["fake"], Fake)
+    assert sources["local"].name == "local"
