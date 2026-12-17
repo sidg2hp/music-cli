@@ -63,3 +63,35 @@ def select(formats: list[Media], quality: str) -> Media:
         if m.kbps and quality == f"{m.kbps}k":
             return m
     raise MusicError("Requested quality unavailable. Try --quality best or ask.")
+
+
+def describe(m: Media, duration: int = 0) -> str:
+    return " · ".join(
+        filter(
+            None,
+            [
+                m.codec.upper(),
+                f"{m.kbps} kbps" if m.kbps else "",
+                f"{m.rate} Hz" if m.rate else "",
+                f"{m.bits} bit" if m.bits else "",
+                f"{m.height}p" if m.height else "",
+                "lossless encoding" if m.lossless else "",
+                f"~{m.kbps * duration / 8000:.1f} MB" if duration and m.kbps else "",
+            ],
+        )
+    )
+
+
+def choose(formats: list[Media], quality: str, duration: int) -> Media:
+    from .picker import pick
+
+    if quality == "ask" and len(formats) > 1:
+        return pick(
+            "Audio quality",
+            formats,
+            [
+                ("Best available · " if i == 0 else "") + describe(m, duration)
+                for i, m in enumerate(formats)
+            ],
+        )
+    return select(formats, quality)
