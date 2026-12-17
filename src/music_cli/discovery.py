@@ -8,7 +8,7 @@ from .errors import MusicError
 from .jamendo import Jamendo
 from .local import Local
 from .models import Track
-from .providers import Provider, Registry
+from .providers import BUILTINS, Provider, Registry
 from .ui import notice
 from .youtube import YouTube
 
@@ -32,10 +32,14 @@ def registry():
 async def results(
     sources: Registry, query: str, kind="track", source="", limit=15
 ) -> list[Track]:
-    if ":" in query and query.partition(":")[0] in {"local", "archive", "jamendo", "ytmusic"}:
+    prefix, sep, _ = query.partition(":")
+    if sep and (prefix in sources or prefix in BUILTINS):
         if source and source != query.partition(":")[0]:
             raise MusicError("Recording ID conflicts with --source.")
-        return [await sources.source(query).get(query)]
+        item = await sources.source(query).get(query)
+        if item.id.partition(":")[0] != prefix:
+            raise MusicError("Provider returned an unrelated recording.")
+        return [item]
     if query and len(query) < 240 and Path(query).expanduser().is_file() and "local" in sources:
         if source and source != "local":
             raise MusicError("Use --source local for a file.")
@@ -48,7 +52,15 @@ async def results(
         if kind not in p.capabilities:
             return []
         try:
-            return await asyncio.wait_for(p.search(query, limit, kind), 15)
+            rows = await asyncio.wait_for(p.search(query, limit, kind), 15)
+            return [
+                t
+                for t in rows
+                if isinstance(t, Track)
+                and t.id.startswith(p.name + ":")
+                and t.id != p.name + ":"
+                and t.title
+            ][:limit]
         except Exception:  # noqa: BLE001 - isolate optional providers
             notice(f"{p.name} unavailable", True)
             return []

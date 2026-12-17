@@ -72,3 +72,28 @@ async def test_source_filter_precedes_id_and_path(tmp_path):
     song.touch()
     with pytest.raises(MusicError, match="local"):
         await results(sources, str(song), source="archive")
+
+
+async def test_provider_contract():
+    from music_cli.discovery import results
+
+    class External(Fake):
+        async def get(self, key):
+            return Track(key, "Demo")
+
+        async def search(self, *args):
+            return [Track("local:bad", "Wrong source"), Track("fake:1", "Demo")]
+
+    r = Registry()
+    r.add(External())
+    assert (await results(r, "fake:1")) == await results(r, "Demo")
+    with pytest.raises(MusicError, match="Duplicate"):
+        r.add(External())
+    with pytest.raises(MusicError, match="not enabled"):
+        await results(r, "audius:abc")
+    with pytest.raises(MusicError, match="conflicts"):
+        await results(r, "fake:1", source="local")
+    broken = External()
+    broken.name = "bad:name"
+    with pytest.raises(MusicError, match="Invalid"):
+        r.add(broken)
