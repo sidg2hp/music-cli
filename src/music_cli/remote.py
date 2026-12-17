@@ -18,6 +18,7 @@ from .worker import runtime
 class Service:
     def __init__(self):
         self.pending: queue.Queue = queue.Queue()
+        self.deadline: float | None = None
         self.key = secrets.token_bytes(32)
         self.listener = Listener(
             family="AF_PIPE" if os.name == "nt" else "AF_UNIX", authkey=self.key
@@ -54,6 +55,9 @@ class Service:
                     return
 
     def poll(self, state, track, send):
+        if self.deadline is not None and time.monotonic() >= self.deadline:
+            state.outcome = "quit"
+            return
         try:
             request, reply, limit = self.pending.get_nowait()
         except queue.Empty:
@@ -70,12 +74,17 @@ class Service:
             send("set_property", "volume", value)
         elif action in ("next", "previous", "stop"):
             state.outcome = "quit" if action == "stop" else action
+        elif action == "sleep" and isinstance(value, int) and 0 <= value <= 86400:
+            self.deadline = time.monotonic() + value if value else None
         elif action != "now":
             reply.put({"error": "Unsupported command or value."})
             return
         reply.put(
             {
                 "title": track.title,
+                "sleep_seconds": round(self.deadline - time.monotonic())
+                if self.deadline
+                else None,
                 "artist": track.artist,
                 "status": state.status,
                 "volume": state.values.get("volume"),

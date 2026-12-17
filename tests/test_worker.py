@@ -76,3 +76,24 @@ def test_worker_lifecycle(tmp_path, monkeypatch):
     with pytest.raises(MusicError):
         request("now")
     assert not list(tmp_path.rglob("*.sqlite"))
+
+
+def test_timer(monkeypatch):
+    import typer
+
+    from music_cli.commands import sleep_timer
+    from music_cli.remote import Service
+    from music_cli.state import State
+
+    events = []
+    monkeypatch.setattr("music_cli.commands.request", lambda *a: events.append(a))
+    sleep_timer("30m")
+    sleep_timer("off")
+    assert events == [("sleep", 1800), ("sleep", 0)]
+    with pytest.raises(typer.BadParameter):
+        sleep_timer("25h")
+    service = object.__new__(Service)
+    service.deadline = 0
+    state = State()
+    service.poll(state, None, None)
+    assert state.outcome == "quit"

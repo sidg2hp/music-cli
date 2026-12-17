@@ -37,6 +37,7 @@ def volume(level: Annotated[int, typer.Argument(min=0, max=100)]):
 
 def register(app):
     app.command()(now)
+    app.command(name="sleep")(sleep_timer)
     app.command()(volume)
 
     def make(action):
@@ -47,3 +48,19 @@ def register(app):
 
     for name in ("pause", "unpause", "toggle", "next", "previous", "stop"):
         app.command(name=name, help=f"Background player · {name}.")(make(name))
+
+
+def sleep_timer(duration: str):
+    """Stop after 30m, 2h or 45s. Use off to cancel."""
+    import re
+
+    if duration == "off":
+        seconds = 0
+    elif match := re.fullmatch(r"([1-9][0-9]{0,4})([smh])", duration):
+        seconds = int(match[1]) * {"s": 1, "m": 60, "h": 3600}[match[2]]
+        if seconds > 86400:
+            raise typer.BadParameter("Maximum duration is 24 hours.")
+    else:
+        raise typer.BadParameter("Use 30m, 2h, 45s or off.")
+    request("sleep", seconds)
+    notice("Sleep timer cancelled." if not seconds else f"Stopping playback in {duration}.")
