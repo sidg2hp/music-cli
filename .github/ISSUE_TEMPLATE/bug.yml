@@ -1,0 +1,9 @@
+name: Bug report
+description: Report unexpected behavior
+body:
+  - type: textarea
+    attributes:
+      label: Platform, steps, expected and actual results
+      description: Remove credentials and private URLs.
+    validations:
+      required: true

@@ -1,0 +1,9 @@
+name: Feature request
+description: Suggest a listening workflow
+body:
+  - type: textarea
+    attributes:
+      label: Goal and example command
+      description: Remove credentials and private URLs.
+    validations:
+      required: true
