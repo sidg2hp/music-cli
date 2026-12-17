@@ -174,3 +174,19 @@ def test_radio(songs, monkeypatch):
     assert calls == ["First", "Second"]
     q = Queue(songs.copy(), 1, "radio")
     assert q.advance("next") and q.index == 0 and q.tracks[0] == songs[0]
+
+
+def test_stats(songs):
+    from music_cli.storage import database
+
+    record(songs[0], 5)
+    record(songs[0], 6)
+    record(songs[1], 7)
+    with database() as db:
+        db.execute("UPDATE play_history SET played='2001-01-01' WHERE id=?", (songs[1].id,))
+    current = json.loads(invoke("stats", "--json", "--month"))
+    assert current["plays"] == 2 and current["recordings"] == 1
+    assert current["top"][0]["label"].startswith("First")
+    assert "3 plays" in invoke("stats")
+    invoke("history", "clear", input="y\n")
+    assert json.loads(invoke("stats", "--json"))["plays"] == 0

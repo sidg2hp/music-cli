@@ -145,3 +145,31 @@ def favorites(
             db.execute("INSERT OR IGNORE INTO favorites VALUES(?,?)", (t.id, t.label()))
         else:
             raise MusicError("Use favorites [add ID | remove ID].")
+
+
+def stats(
+    month: bool = False, limit: int = typer.Option(10, min=1, max=100), json: bool = False
+):
+    """Count history entries, optionally for the current local calendar month."""
+    with database() as db:
+        where = (
+            "WHERE strftime('%Y-%m',played,'localtime')=strftime('%Y-%m','now','localtime')"
+            if month
+            else ""
+        )
+        count, distinct = db.execute(
+            "SELECT count(*),count(distinct id) FROM play_history " + where
+        ).fetchone()
+        rows = db.execute(
+            "SELECT id,max(label) AS label,count(*) AS plays FROM play_history "
+            + where
+            + " GROUP BY id ORDER BY plays DESC,label,id LIMIT ?",
+            (limit,),
+        )
+        top = [dict(row) for row in rows]
+    if json:
+        typer.echo(js.dumps({"plays": count, "recordings": distinct, "top": top}))
+        return
+    typer.echo(f"{count} plays · {distinct} recordings")
+    for row in top:
+        typer.echo(f"{row['plays']:>4}  {row['label']}")

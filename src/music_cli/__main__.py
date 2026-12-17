@@ -20,7 +20,7 @@ from .picker import pick
 from .playback import run_queue
 from .playlists import app as playlists
 from .recommend import artist, radio, similar
-from .storage import favorites, history, private, resume
+from .storage import favorites, history, private, resume, stats
 from .ui import notice, plain
 from .video import video as video_command
 
@@ -42,6 +42,7 @@ register(app)
 app.command()(config)
 app.command()(cache)
 app.command()(history)
+app.command()(stats)
 app.command()(favorites)
 app.command()(resume)
 app.command()(doctor)
