@@ -105,3 +105,28 @@ def test_errors(songs, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         main()
     assert json.loads(capsys.readouterr().err)["error"] == "MusicError"
+
+
+def test_saved_playlist(songs, monkeypatch):
+    from music_cli.playlists import catalog, read, remove
+
+    name = "Café mix"
+    invoke("playlist", "create", name)
+    invoke("playlist", "add", name, "Set", "--album")
+    invoke("playlist", "add", name, songs[0].id)
+    assert "3 tracks" in invoke("playlist", "list")
+    assert "Second" in invoke("playlist", "show", name)
+    with pytest.raises(MusicError):
+        remove(name, 0)
+    invoke("playlist", "remove", name, "1")
+    played = []
+    monkeypatch.setattr(
+        "music_cli.playback.listen", lambda t, m: played.append(t.title) or "finished"
+    )
+    invoke("playlist", "play", name)
+    assert played == ["Second", "First"]
+    invoke("playlist", "delete", name, input="n\n")
+    with catalog() as db:
+        assert len(read(db, name)) == 2
+    invoke("playlist", "delete", name, input="y\n")
+    assert name not in invoke("playlist", "list")

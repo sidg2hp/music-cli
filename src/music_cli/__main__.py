@@ -17,6 +17,7 @@ from .downloads import download
 from .errors import report
 from .picker import pick
 from .playback import run_queue
+from .playlists import app as playlists
 from .storage import favorites, history, private, resume
 from .ui import notice, plain
 from .video import video as video_command
@@ -30,6 +31,7 @@ def show_version(value: bool):
         raise typer.Exit()
 
 
+app.add_typer(playlists, name="playlist")
 register(app)
 app.command()(config)
 app.command()(cache)
@@ -149,6 +151,7 @@ def main():
     flags = [f for f in ("--private", "--debug", "--no-color") if f in args]
     args = [a for a in args if a not in flags]
     names = {c.name or c.callback.__name__ for c in app.registered_commands if c.callback}
+    names.update(group.name for group in app.registered_groups if group.name)
     if args and not args[0].startswith("-") and args[0] not in names:
         args.insert(0, "play")
     args = flags + args

@@ -1,0 +1,145 @@
+"""User-owned playlists. Persist recording identity and labels, never stream URLs."""
+
+import asyncio
+import json
+import sqlite3
+from contextlib import contextmanager
+from dataclasses import asdict
+
+import typer
+
+from .albums import release
+from .commands import start
+from .config import settings
+from .discovery import registry, results
+from .errors import MusicError
+from .models import Album, Track
+from .picker import pick
+from .playback import run_queue
+from .storage import database
+from .ui import notice
+
+app = typer.Typer(help="Manage ordered local playlists.", no_args_is_help=True)
+
+
+@contextmanager
+def catalog():
+    with database() as db:
+        db.execute(
+            "CREATE TABLE IF NOT EXISTS playlists(name TEXT PRIMARY KEY, tracks TEXT NOT NULL)"
+        )
+        db.execute("BEGIN IMMEDIATE")
+        yield db
+
+
+def read(db, name: str) -> list[Track]:
+    row = db.execute("SELECT tracks FROM playlists WHERE name=?", (name,)).fetchone()
+    if row is None:
+        raise MusicError(f"No playlist named {name}.")
+    return [Track(**t) for t in json.loads(row[0])]
+
+
+def save(db, name, tracks, create=False):
+    if not name.strip():
+        raise MusicError("Choose a playlist name.")
+    payload = json.dumps([asdict(t) for t in tracks])
+    if create:
+        try:
+            db.execute("INSERT INTO playlists VALUES(?,?)", (name, payload))
+        except sqlite3.IntegrityError:
+            raise MusicError("Playlist already exists.") from None
+    else:
+        db.execute("UPDATE playlists SET tracks=? WHERE name=?", (payload, name))
+
+
+@app.command()
+def create(name: str):
+    """Create an empty playlist."""
+    with catalog() as db:
+        save(db, name, [], True)
+    notice(f"Created {name}")
+
+
+@app.command("list")
+def names():
+    """List playlists and track counts."""
+    with catalog() as db:
+        for name, tracks in db.execute("SELECT * FROM playlists ORDER BY name"):
+            notice(f"{name} · {len(json.loads(tracks))} tracks")
+
+
+@app.command()
+def show(name: str):
+    """Show positions, titles and IDs."""
+    with catalog() as db:
+        tracks = read(db, name)
+    for i, t in enumerate(tracks, 1):
+        notice(f"{i}. {t.label()}   {t.id}")
+    if not tracks:
+        notice("Empty playlist.")
+
+
+@app.command()
+def add(name: str, query: str, album: bool = False, source: str = ""):
+    """Append a track, path, exact ID or --album in disc order."""
+    with catalog() as db:
+        read(db, name)
+    sources = registry()
+    selected: Track
+    if album:
+        if source:
+            raise MusicError("For a specific album provider, use its exact album ID.")
+        selected = release(sources, query)
+    else:
+        rows = asyncio.run(
+            results(sources, query, source=source, limit=settings().search.limit)
+        )
+        selected = pick("Add to playlist", rows, [t.label() for t in rows])
+    items = selected.tracks if isinstance(selected, Album) else [selected]
+    if not items or any(
+        t.kind != "track" or "play" not in sources.source(t.id).capabilities for t in items
+    ):
+        raise MusicError("Choose a playable recording or album.")
+    with catalog() as db:
+        save(db, name, read(db, name) + items)
+    notice(f"Added {len(items)} to {name}")
+
+
+@app.command()
+def remove(name: str, position: int):
+    """Remove a single entry by its one-based position."""
+    with catalog() as db:
+        tracks = read(db, name)
+        if not 1 <= position <= len(tracks):
+            raise MusicError("Position out of range.")
+        removed = tracks.pop(position - 1)
+        save(db, name, tracks)
+    notice(f"Removed {removed.title}")
+
+
+@app.command()
+def delete(name: str):
+    """Delete a playlist after confirmation. Audio files are untouched."""
+    if typer.confirm(f"Delete playlist {name}?"):
+        with catalog() as db:
+            read(db, name)
+            db.execute("DELETE FROM playlists WHERE name=?", (name,))
+
+
+@app.command()
+def play(
+    name: str,
+    shuffle: bool = False,
+    repeat: str = "off",
+    quality: str = "",
+    background: bool = False,
+):
+    """Play saved tracks without changing their stored order."""
+    with catalog() as db:
+        tracks = read(db, name)
+    if not tracks:
+        raise MusicError("Playlist is empty.")
+    sources = registry()
+    if background:
+        return start(sources, tracks, quality, repeat, shuffle)
+    run_queue(sources, tracks, quality or settings().playback.quality, repeat, shuffle)
