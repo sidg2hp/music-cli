@@ -149,6 +149,33 @@ def album(
         run_queue(sources, item.tracks, quality or settings().playback.quality, repeat, shuffle)
 
 
+@app.command()
+def tui(
+    query: Annotated[str, typer.Argument()] = "",
+    playlist: str = "",
+    album_mode: Annotated[bool, typer.Option("--album")] = False,
+    source: str = "",
+    quality: str = "",
+):
+    """Open the full-screen player for a song, album or saved playlist."""
+    from .playlists import play as play_list
+    from .screen import full
+
+    if playlist and (album_mode or query or source):
+        raise typer.BadParameter("Use --playlist NAME on its own.")
+    if album_mode and source:
+        raise typer.BadParameter("Choose an album by its provider ID.")
+    token = full.set(True)
+    try:
+        if playlist:
+            return play_list(playlist, quality=quality)
+        if album_mode:
+            return album(query or typer.prompt("Album"), quality=quality)
+        return play(query, source=source, quality=quality)
+    finally:
+        full.reset(token)
+
+
 def main():
     if sys.platform == "win32":
         for stream in (sys.stdout, sys.stderr):

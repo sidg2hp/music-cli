@@ -9,6 +9,7 @@ from prompt_toolkit.layout.controls import FormattedTextControl
 
 from .errors import MusicError
 from .queueing import active, browse
+from .screen import BASE, frame, full
 from .state import State
 from .storage import checkpoint, record
 from .view import render
@@ -153,6 +154,9 @@ def control(player, t, m):
 
     def draw():
         q = active.get()
+        if full.get():
+            size = app.output.get_size()
+            return frame(t, m, state, q, size.columns, size.rows)
         return (
             render(t, m, state)
             + state.values.get("favorite", "")
@@ -165,7 +169,14 @@ def control(player, t, m):
         )
 
     app: Application[None] = Application(
-        layout=Layout(Window(FormattedTextControl(draw), height=6)),
+        layout=Layout(
+            Window(
+                FormattedTextControl(draw, show_cursor=False),
+                height=None if full.get() else 6,
+                style=BASE if full.get() else "",
+            )
+        ),
+        full_screen=full.get(),
         key_bindings=keys,
         before_render=refresh,
         refresh_interval=0.2,
