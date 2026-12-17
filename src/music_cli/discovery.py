@@ -33,8 +33,12 @@ async def results(
     sources: Registry, query: str, kind="track", source="", limit=15
 ) -> list[Track]:
     if ":" in query and query.partition(":")[0] in {"local", "archive", "jamendo", "ytmusic"}:
+        if source and source != query.partition(":")[0]:
+            raise MusicError("Recording ID conflicts with --source.")
         return [await sources.source(query).get(query)]
     if query and len(query) < 240 and Path(query).expanduser().is_file() and "local" in sources:
+        if source and source != "local":
+            raise MusicError("Use --source local for a file.")
         return [await sources["local"].get("local:" + query)]
     if not source and ("\\" in query or "/" in query or query.startswith("~")):
         raise MusicError("File not found. Check the path or use an explicit search source.")

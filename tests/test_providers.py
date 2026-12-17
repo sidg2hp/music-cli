@@ -60,3 +60,15 @@ async def test_disabled():
 
     with pytest.raises(MusicError):
         await results(Registry(), "jamendo:1")
+
+
+async def test_source_filter_precedes_id_and_path(tmp_path):
+    from music_cli.discovery import results
+
+    sources = Registry(local=Fake(), archive=Fake())
+    with pytest.raises(MusicError, match="conflicts"):
+        await results(sources, "archive:test", source="local")
+    song = tmp_path / "test.wav"
+    song.touch()
+    with pytest.raises(MusicError, match="local"):
+        await results(sources, str(song), source="archive")

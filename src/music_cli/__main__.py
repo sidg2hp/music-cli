@@ -65,7 +65,7 @@ def play(
 ):
     """Pick a song or local file."""
     if video:
-        return video_command(query or typer.prompt("Video"))
+        return video_command(query or typer.prompt("Video"), source=source)
     sources = registry()
     query = query or typer.prompt("Search")
     from .models import Album
