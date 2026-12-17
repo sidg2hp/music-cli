@@ -12,6 +12,12 @@ from .view import render
 
 
 def command(key, state, send):
+    if key in ("left", "right", "s-left", "s-right") and state.values.get("seekable"):
+        send(
+            "seek",
+            (-1 if key.endswith("left") else 1) * (30 if key.startswith("s-") else 5),
+            "relative+exact",
+        )
     if key == " ":
         send("cycle", "pause")
     if key in ("q", "c-c"):
@@ -45,7 +51,7 @@ def control(player, t, m):
     def handle(event):
         command(event.key_sequence[0].key, state, ipc.send)
 
-    for key in (" ", "q", "c-c"):
+    for key in (" ", "q", "c-c", "left", "right", "s-left", "s-right"):
         keys.add(key)(handle)
 
     def refresh(app):
