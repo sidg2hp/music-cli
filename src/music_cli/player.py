@@ -6,6 +6,7 @@ import uuid
 from pathlib import Path
 
 from .errors import MusicError
+from .ipc import IPC
 
 
 class Player:
@@ -37,6 +38,12 @@ class Player:
             args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
         )
 
+        try:
+            self.ipc = IPC(self.address)
+        except (OSError, MusicError):
+            self.close()
+            raise
+
     def close(self):
         if self.proc.poll() is None:
             self.proc.terminate()
@@ -45,6 +52,8 @@ class Player:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait()
+        if hasattr(self, "ipc"):
+            self.ipc.close()
         self.temp.cleanup()
 
     def __enter__(self):
