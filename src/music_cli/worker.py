@@ -83,13 +83,14 @@ def launch(tracks: list[Track], quality: str, repeat: str, shuffle: bool):
 def main():
     from .discovery import registry
     from .playback import run_queue
+    from .remote import Service
 
     data = json.load(sys.stdin.buffer)
     private.set(data["private"])
     tracks = [Track(**row) for row in data["tracks"]]
     token = UUID(hex=data["token"]).hex
     try:
-        with FileLock(str(runtime() / "worker.lock"), timeout=0):
+        with FileLock(str(runtime() / "worker.lock"), timeout=0), Service():
             startup.set(token)
             run_queue(registry(), tracks, data["quality"], data["repeat"], data["shuffle"])
     except Timeout:

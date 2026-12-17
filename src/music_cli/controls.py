@@ -67,6 +67,10 @@ def control(player, t, m):
                 session.volume = int(state.values["volume"])
             checkpoint(session)
 
+    from .remote import service
+
+    server = service.get()
+
     def pump():
         nonlocal last, start
         while not state.outcome:
@@ -74,6 +78,8 @@ def control(player, t, m):
                 state.update(ipc.events.get_nowait())
             except queue.Empty:
                 break
+        if server and not state.outcome:
+            server.poll(state, t, ipc.send)
         if state.loaded and start:
             ipc.send("seek", start, "absolute+exact")
             start = 0
