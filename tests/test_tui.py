@@ -150,6 +150,11 @@ def test_continuous_playback(tmp_path, monkeypatch):
 
 
 def test_ascii():
+    from music_cli.config import Settings
+
+    defaults = Settings()
+    assert not defaults.interface.ascii
+    assert "ascii" not in defaults.download.model_dump()
     t = Track("local:1", "Demo", duration=120)
     s = State({"ascii": True, "time-pos": 60})
     text = fragment_list_to_text(frame(t, Media("flac", ""), s, Queue([t]), 80, 25))

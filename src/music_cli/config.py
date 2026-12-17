@@ -40,7 +40,6 @@ class Download(Strict):
     )
     embed_metadata: bool = True
     embed_artwork: bool = True
-    ascii: bool = False
 
 
 class Interface(Strict):
