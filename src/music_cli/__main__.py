@@ -15,9 +15,12 @@ from .discovery import registry, results
 from .doctor import doctor
 from .downloads import download
 from .errors import report
+from .lyrics import lyrics
 from .picker import pick
 from .playback import run_queue
-from .storage import favorites, history, private, resume
+from .playlists import app as playlists
+from .recommend import artist, radio, similar
+from .storage import favorites, history, private, resume, stats
 from .ui import notice, plain
 from .video import video as video_command
 
@@ -30,10 +33,16 @@ def show_version(value: bool):
         raise typer.Exit()
 
 
+app.add_typer(playlists, name="playlist")
+app.command()(artist)
+app.command()(similar)
+app.command()(radio)
+app.command()(lyrics)
 register(app)
 app.command()(config)
 app.command()(cache)
 app.command()(history)
+app.command()(stats)
 app.command()(favorites)
 app.command()(resume)
 app.command()(doctor)
@@ -149,6 +158,7 @@ def main():
     flags = [f for f in ("--private", "--debug", "--no-color") if f in args]
     args = [a for a in args if a not in flags]
     names = {c.name or c.callback.__name__ for c in app.registered_commands if c.callback}
+    names.update(group.name for group in app.registered_groups if group.name)
     if args and not args[0].startswith("-") and args[0] not in names:
         args.insert(0, "play")
     args = flags + args

@@ -105,3 +105,88 @@ def test_errors(songs, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         main()
     assert json.loads(capsys.readouterr().err)["error"] == "MusicError"
+
+
+def test_saved_playlist(songs, monkeypatch):
+    from music_cli.playlists import catalog, read, remove
+
+    name = "Café mix"
+    invoke("playlist", "create", name)
+    invoke("playlist", "add", name, "Set", "--album")
+    invoke("playlist", "add", name, songs[0].id)
+    assert "3 tracks" in invoke("playlist", "list")
+    assert "Second" in invoke("playlist", "show", name)
+    with pytest.raises(MusicError):
+        remove(name, 0)
+    invoke("playlist", "remove", name, "1")
+    played = []
+    monkeypatch.setattr(
+        "music_cli.playback.listen", lambda t, m: played.append(t.title) or "finished"
+    )
+    invoke("playlist", "play", name)
+    assert played == ["Second", "First"]
+    invoke("playlist", "delete", name, input="n\n")
+    with catalog() as db:
+        assert len(read(db, name)) == 2
+    invoke("playlist", "delete", name, input="y\n")
+    assert name not in invoke("playlist", "list")
+
+
+def test_m3u8(tmp_path, songs):
+    from music_cli.playlists import catalog, export_file, import_file, read
+
+    path = tmp_path / "mix.m3u8"
+    path.write_text("#EXTM3U\nSecond.wav\nFirst.wav\nSecond.wav\n", encoding="utf-8-sig")
+    invoke("playlist", "import", "mix", str(path))
+    out = tmp_path / "other" / "é.m3u8"
+    invoke("playlist", "export", "mix", str(out))
+    assert "../Second.wav" in out.read_text("utf8")
+    with pytest.raises(MusicError):
+        export_file("mix", out)
+    import_file("roundtrip", out)
+    with catalog() as db:
+        assert read(db, "mix") == read(db, "roundtrip")
+    for line in ("missing.wav", "https://example.org/x.mp3"):
+        path.write_text("First.wav\n" + line, "utf8")
+        with pytest.raises(MusicError):
+            import_file("partial", path)
+        with catalog() as db:
+            with pytest.raises(MusicError):
+                read(db, "partial")
+
+
+def test_artist(songs):
+    listing = invoke("artist", "Artist", "--source", "local")
+    assert "Albums" in listing and "First" in listing and "Second" in listing
+
+
+def test_related(songs):
+    out = invoke("similar", "First", "--source", "local")
+    assert "Second" in out and "First" not in out
+
+
+def test_radio(songs, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        "music_cli.playback.listen", lambda t, m: calls.append(t.title) or "finished"
+    )
+    invoke("radio", "First", "--source", "local", "--once")
+    assert calls == ["First", "Second"]
+    q = Queue(songs.copy(), 1, "radio")
+    assert q.advance("next") and q.index == 0 and q.tracks[0] == songs[0]
+
+
+def test_stats(songs):
+    from music_cli.storage import database
+
+    record(songs[0], 5)
+    record(songs[0], 6)
+    record(songs[1], 7)
+    with database() as db:
+        db.execute("UPDATE play_history SET played='2001-01-01' WHERE id=?", (songs[1].id,))
+    current = json.loads(invoke("stats", "--json", "--month"))
+    assert current["plays"] == 2 and current["recordings"] == 1
+    assert current["top"][0]["label"].startswith("First")
+    assert "3 plays" in invoke("stats")
+    invoke("history", "clear", input="y\n")
+    assert json.loads(invoke("stats", "--json"))["plays"] == 0

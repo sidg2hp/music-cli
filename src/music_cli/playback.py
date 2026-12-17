@@ -44,7 +44,7 @@ def run_queue(sources, tracks, quality, repeat="off", shuffle=False, session=Non
 
     if not tracks:
         raise MusicError("No playable tracks.")
-    if repeat not in {"off", "track", "queue"}:
+    if repeat not in {"off", "track", "queue", "radio"}:
         raise MusicError("Choose repeat off, track or queue.")
     q = session or Queue(
         tracks.copy(), repeat=repeat, volume=settings().playback.volume, quality=quality

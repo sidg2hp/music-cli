@@ -45,6 +45,14 @@ class Queue:
             self.index = max(0, self.index - 1)
             return True
         self.index += 1
+        if self.repeat == "radio" and self.index == len(self.tracks):
+            import random
+
+            last = self.tracks[-1]
+            random.shuffle(self.tracks)
+            if len(self.tracks) > 1 and self.tracks[0].id == last.id:
+                self.tracks[0], self.tracks[-1] = self.tracks[-1], self.tracks[0]
+            self.index = 0
         if self.repeat == "queue":
             self.index %= len(self.tracks)
         return self.index < len(self.tracks)

@@ -29,7 +29,7 @@ def command(key, state, send):
     if key in ("n", "p", "a", "c-i"):
         state.outcome = {"n": "next", "p": "previous", "a": "add", "c-i": "queue"}[key]
     if key == "r" and (q := active.get()):
-        q.repeat = {"off": "track", "track": "queue", "queue": "off"}[q.repeat]
+        q.repeat = {"off": "track", "track": "queue", "queue": "off", "radio": "off"}[q.repeat]
     if key == "s" and (q := active.get()):
         q.shuffle()
     if key == "v" and state.values.get("video-available"):
@@ -110,6 +110,10 @@ def control(player, t, m):
     keys = KeyBindings()
 
     def handle(event):
+        if event.key_sequence[0].key == "l":
+            from .lyrics import toggle
+
+            toggle(t, state)
         if event.key_sequence[0].key == "f":
             from .storage import favorite
 
@@ -117,6 +121,7 @@ def control(player, t, m):
         command(event.key_sequence[0].key, state, ipc.send)
 
     for key in (
+        "l",
         "f",
         "v",
         "d",
@@ -155,12 +160,12 @@ def control(player, t, m):
             + (
                 "\n← → seek 5s · Shift 30s · ↑ ↓ volume · m mute\nv video (when available) · d export · r repeat · s shuffle · Esc back"
                 if state.help
-                else "\nSpace pause · n/p skip · a add · Tab queue · h help   q quit"
+                else "\nSpace pause · n/p skip · a add · Tab queue · l lyrics · h help · q quit"
             )
         )
 
     app: Application[None] = Application(
-        layout=Layout(Window(FormattedTextControl(draw), height=5)),
+        layout=Layout(Window(FormattedTextControl(draw), height=6)),
         key_bindings=keys,
         before_render=refresh,
         refresh_interval=0.2,

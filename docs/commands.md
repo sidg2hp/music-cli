@@ -74,3 +74,52 @@ Enable track notifications with `music config set playback.notifications true`.
 Linux uses notify-send and macOS uses osascript. Notifications default to off
 and are suppressed by --private. Other system media displays may still show
 metadata. WSLg and physical desktop media keys require manual verification.
+
+## Playlists and discovery
+
+Playlists live in your profile's SQLite database. They store ordered
+recordings and stable provider IDs. A new stream is resolved at playback.
+A recording can appear more than once.
+
+```sh
+music playlist create "Long walk"
+music playlist add "Long walk" "piano" --source archive
+music playlist add "Long walk" "archive:gv275" --album
+music playlist list
+music playlist show "Long walk"
+music playlist remove "Long walk" 2
+music playlist play "Long walk" --shuffle --background
+music playlist delete "Long walk"
+```
+
+Positions start at one. Removing a song or deleting a list leaves files
+on disk. A running queue is independent of later playlist edits.
+
+`music playlist import NAME FILE.m3u8` reads local paths relative to the
+playlist and creates a new list only if all entries are readable audio.
+`music playlist export NAME FILE.m3u8` writes UTF-8 relative paths where
+possible. Existing destinations and mixed online/local lists are refused.
+Keep the music alongside the playlist when moving it to another machine.
+
+`music artist NAME` lists matching albums and tracks. Use `music similar QUERY`
+to inspect candidates before starting `music radio QUERY`. Once a seed is
+chosen, recommendations stay on its provider. The ranking favors matching
+artist, then genre and album. No listening history is sent for recommendations.
+The seed plays first, followed by a shuffled selection (up to 25 related
+tracks by default). Radio reshuffles this pool until stopped. Pass `--once`
+for a single pass, `--limit 10` for a smaller pool, or `--source local` for
+offline discovery. Sparse tags may produce no matches.
+
+## Lyrics and listening counts
+
+Place `song.lrc` or `song.txt` next to `song.flac`. Run
+`music lyrics ./song.flac` to print the UTF-8 file. Press **l** in the
+foreground player to toggle the current line. LRC timestamps such as
+`[00:15.25]` follow playback position and seeking. Plain text has no timing.
+No lyrics are fetched from the network.
+
+`music stats --month --limit 5` counts recorded plays for the current local
+calendar month. Omit `--month` for all history and add `--json` for scripts.
+A play is a history record, including interrupted plays. Private sessions
+create no records. Clearing history resets the counts and saved session
+but preserves playlists and favorites.

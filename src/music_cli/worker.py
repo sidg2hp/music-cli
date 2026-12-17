@@ -25,7 +25,7 @@ def runtime():
 def launch(tracks: list[Track], quality: str, repeat: str, shuffle: bool):
     if not tracks:
         raise MusicError("Empty queue.")
-    if repeat not in ("off", "queue", "track"):
+    if repeat not in ("off", "queue", "track", "radio"):
         raise MusicError("Invalid repeat mode.")
     token = uuid4().hex
     payload = {
