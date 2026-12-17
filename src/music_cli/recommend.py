@@ -78,3 +78,24 @@ def similar(query: str, source: str = "", limit: int = 15):
     _, _, related = station(query, source, limit)
     for t in related:
         notice(t.label() + "   " + t.id)
+
+
+def radio(
+    query: str,
+    source: str = "",
+    limit: int = 25,
+    background: bool = False,
+    once: bool = False,
+    quality: str = "",
+):
+    """Start with a seed and shuffle related tracks from the same source."""
+    from .commands import start
+    from .playback import run_queue
+
+    sources, seed, related = station(query, source, limit)
+    tracks = [seed, *related]
+    mode = "off" if once else "radio"
+    quality = quality or settings().playback.quality
+    if background:
+        return start(sources, tracks, quality, mode, True)
+    return run_queue(sources, tracks, quality, mode, True)

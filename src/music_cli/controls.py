@@ -29,7 +29,7 @@ def command(key, state, send):
     if key in ("n", "p", "a", "c-i"):
         state.outcome = {"n": "next", "p": "previous", "a": "add", "c-i": "queue"}[key]
     if key == "r" and (q := active.get()):
-        q.repeat = {"off": "track", "track": "queue", "queue": "off"}[q.repeat]
+        q.repeat = {"off": "track", "track": "queue", "queue": "off", "radio": "off"}[q.repeat]
     if key == "s" and (q := active.get()):
         q.shuffle()
     if key == "v" and state.values.get("video-available"):

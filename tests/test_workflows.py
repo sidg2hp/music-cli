@@ -163,3 +163,14 @@ def test_artist(songs):
 def test_related(songs):
     out = invoke("similar", "First", "--source", "local")
     assert "Second" in out and "First" not in out
+
+
+def test_radio(songs, monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        "music_cli.playback.listen", lambda t, m: calls.append(t.title) or "finished"
+    )
+    invoke("radio", "First", "--source", "local", "--once")
+    assert calls == ["First", "Second"]
+    q = Queue(songs.copy(), 1, "radio")
+    assert q.advance("next") and q.index == 0 and q.tracks[0] == songs[0]
