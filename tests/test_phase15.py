@@ -18,3 +18,58 @@ def test_artist_and_cover_preference():
     assert first("Led Zeppelin Stairway to Heaven LIVE") == live
     assert first("Stairway to Heaven tribute") == tribute
     assert first("Stairway to Heaven") == other  # stable order without artist evidence
+
+
+def test_preload(monkeypatch):
+    import sys
+
+    from music_cli import streams
+
+    payload = '{"id":"12345678901","formats":[{"url":"https://example.com/test","protocol":"https","acodec":"opus","vcodec":"none"}]}'
+    monkeypatch.setattr(
+        streams, "command", lambda uid: [sys.executable, "-c", f"print({payload!r})"]
+    )
+    slot = streams.Preload()
+    key = "ytmusic:track:12345678901"
+    slot.begin(key)
+    assert slot.take(key)[0].codec == "opus"
+    assert not slot.take(key)
+    slot.begin(key)
+    assert not slot.take(key + "changed")
+    assert slot.process is None
+    slot.begin(key)
+    slot.started -= 601
+    assert not slot.take(key)
+
+
+def test_queue_prepares_next(monkeypatch):
+    from music_cli import playback
+    from music_cli.models import Media
+    from music_cli.providers import Provider, Registry
+
+    class Fake(Provider):
+        name = "ytmusic"
+        capabilities = frozenset({"play"})
+
+        async def formats(self, t, download=False):
+            assert t.title == "First"
+            return [Media("aac", "first")]
+
+    seen = []
+
+    def begin(slot, key):
+        slot.key = key
+
+    def take(slot, key):
+        return [Media("aac", "prepared")] if key == slot.key else []
+
+    monkeypatch.setattr(playback.Preload, "begin", begin)
+    monkeypatch.setattr(playback.Preload, "take", take)
+    monkeypatch.setattr(playback, "listen", lambda t, m: seen.append(m.url) or "finished")
+    playback.run_queue(
+        Registry(ytmusic=Fake()),
+        [Track("ytmusic:track:a", "First"), Track("ytmusic:track:b", "Second")],
+        "best",
+    )
+    assert seen == ["first", "prepared"]
+    assert playback.prepared.get() is None

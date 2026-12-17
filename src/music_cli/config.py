@@ -23,6 +23,7 @@ class Playback(Strict):
     resume: bool = True
     notifications: bool = False
     gapless: bool = False
+    preload: bool = True
     equalizer: Literal["flat", "bass", "voice", "bright"] = "flat"
 
 
