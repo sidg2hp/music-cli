@@ -65,6 +65,50 @@ music play "song title" --source local
 | v | Cycle video on the same recording when available |
 | h · Esc · q | Help · back from a single-track session · quit |
 
+## Open the full-screen player
+
+```sh
+music tui "piano"
+music tui --album "Piano Nights" --quality best
+music tui --playlist "My mix"
+```
+
+Press Space to pause, Tab to edit the queue, **e** to cycle equalizers,
+**x** for a local spectrum or **?** for help. Press **q** to quit.
+Regular playback keeps its compact view. See [display and audio settings](docs/configuration.md).
+
+## Listen in the background
+
+```sh
+music "piano" --background
+music now
+music pause
+music unpause
+music volume 50
+music sleep 30m
+music stop
+```
+
+Close the launching shell and use another terminal under the same user
+account. One background queue can run per profile. See the
+[control guide](docs/commands.md#background-player) for album navigation,
+private mode and desktop integrations.
+
+## Keep a collection
+
+```sh
+music playlist create "Night shift"
+music playlist add "Night shift" ./recording.flac
+music playlist play "Night shift" --background
+music playlist export "Night shift" ./night.m3u8
+music stats --month
+```
+
+Try `music artist "Speck"`, `music similar "piano"` or
+`music radio "piano" --once` to explore related songs. During playback
+press **l** to follow a local recording's matching LRC file.
+See the [playlist and discovery guide](docs/commands.md#playlists-and-discovery).
+
 ## Save a recording
 
 ```sh

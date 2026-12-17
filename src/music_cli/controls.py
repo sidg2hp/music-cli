@@ -9,6 +9,7 @@ from prompt_toolkit.layout.controls import FormattedTextControl
 
 from .errors import MusicError
 from .queueing import active, browse
+from .screen import PALETTES, frame, full, theme
 from .state import State
 from .storage import checkpoint, record
 from .view import render
@@ -21,6 +22,10 @@ def command(key, state, send):
             (-1 if key.endswith("left") else 1) * (30 if key.startswith("s-") else 5),
             "relative+exact",
         )
+    if key == "e":
+        from .equalizer import cycle
+
+        cycle(state, send, active.get())
     if key == "m":
         send("cycle", "mute")
     if key in ("up", "down"):
@@ -29,14 +34,14 @@ def command(key, state, send):
     if key in ("n", "p", "a", "c-i"):
         state.outcome = {"n": "next", "p": "previous", "a": "add", "c-i": "queue"}[key]
     if key == "r" and (q := active.get()):
-        q.repeat = {"off": "track", "track": "queue", "queue": "off"}[q.repeat]
+        q.repeat = {"off": "track", "track": "queue", "queue": "off", "radio": "off"}[q.repeat]
     if key == "s" and (q := active.get()):
         q.shuffle()
     if key == "v" and state.values.get("video-available"):
         send("cycle", "video")
     if key == "d":
         state.outcome = "download"
-    if key == "h":
+    if key in ("h", "?"):
         state.help = not state.help
     if key == "escape":
         state.outcome = "back"
@@ -54,7 +59,14 @@ def control(player, t, m):
     ):
         ipc.send("observe_property", i, name)
 
+    from .config import settings
+    from .equalizer import PRESETS
+
     session = active.get()
+    preset = (session.equalizer if session else "") or settings().playback.equalizer
+    state.values["eq"] = preset
+    if preset != "flat":
+        ipc.send("af", "set", PRESETS[preset])
     start = session.position if session else 0
     last = time.monotonic()
 
@@ -67,13 +79,24 @@ def control(player, t, m):
                 session.volume = int(state.values["volume"])
             checkpoint(session)
 
+    from .remote import service
+
+    server = service.get()
+
     def pump():
         nonlocal last, start
         while not state.outcome:
             try:
-                state.update(ipc.events.get_nowait())
+                event = ipc.events.get_nowait()
+                state.update(event)
+                if event.get("event") == "file-loaded":
+                    from .desktop import announce
+
+                    announce(t)
             except queue.Empty:
                 break
+        if server and not state.outcome:
+            server.poll(state, t, ipc.send)
         if state.loaded and start:
             ipc.send("seek", start, "absolute+exact")
             start = 0
@@ -84,16 +107,40 @@ def control(player, t, m):
             state.outcome = "quit"
 
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        from .worker import runtime
+
         while not state.outcome:
             pump()
+            if server and server.startup and state.loaded and not state.outcome:
+                (runtime() / server.startup).touch()
+                server.startup = None
             time.sleep(0.05)
         save()
         if state.loaded:
             record(t, state.values.get("time-pos") or 0)
         return state.outcome
+    if full.get():
+        from .art import load_cover
+
+        state.values["theme"] = theme()
+        state.values["ascii"] = settings().interface.ascii
+        if (
+            not state.values["ascii"]
+            and settings().interface.artwork
+            and state.values["theme"] != "mono"
+        ):
+            load_cover(t, state)
     keys = KeyBindings()
 
     def handle(event):
+        if event.key_sequence[0].key == "x" and full.get():
+            from .spectrum import toggle
+
+            toggle(t, state)
+        if event.key_sequence[0].key == "l":
+            from .lyrics import toggle
+
+            toggle(t, state)
         if event.key_sequence[0].key == "f":
             from .storage import favorite
 
@@ -101,6 +148,9 @@ def control(player, t, m):
         command(event.key_sequence[0].key, state, ipc.send)
 
     for key in (
+        "e",
+        "x",
+        "l",
         "f",
         "v",
         "d",
@@ -111,6 +161,7 @@ def control(player, t, m):
         "a",
         "c-i",
         "h",
+        "?",
         "escape",
         "up",
         "down",
@@ -132,22 +183,33 @@ def control(player, t, m):
 
     def draw():
         q = active.get()
+        if full.get():
+            size = app.output.get_size()
+            return frame(t, m, state, q, size.columns, size.rows)
         return (
             render(t, m, state)
             + state.values.get("favorite", "")
+            + f"  EQ {state.values['eq']}"
             + (f"   {q.index + 1}/{len(q.tracks)} · repeat {q.repeat}" if q else "")
             + (
                 "\n← → seek 5s · Shift 30s · ↑ ↓ volume · m mute\nv video (when available) · d export · r repeat · s shuffle · Esc back"
                 if state.help
-                else "\nSpace pause · n/p skip · a add · Tab queue · h help   q quit"
+                else "\nSpace pause · n/p skip · a add · Tab queue · l lyrics · h help · q quit"
             )
         )
 
     app: Application[None] = Application(
-        layout=Layout(Window(FormattedTextControl(draw), height=5)),
+        layout=Layout(
+            Window(
+                FormattedTextControl(draw, show_cursor=False),
+                height=None if full.get() else 6,
+                style=PALETTES[state.values["theme"]][0] if full.get() else "",
+            )
+        ),
+        full_screen=full.get(),
         key_bindings=keys,
         before_render=refresh,
-        refresh_interval=0.2,
+        refresh_interval=0.1 if full.get() else 0.2,
     )
     while True:
         app.run()

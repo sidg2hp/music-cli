@@ -2,12 +2,13 @@
 name = "music-cli"
 description = "Keyboard-driven local and Creative Commons music player"
 readme = "README.md"
-version = "0.1.0"
+version = "0.4.0.dev0"
 authors = [
     { name = "sidg2hp", email = "149054853+sidg2hp@users.noreply.github.com" }
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "filelock>=4.6.1",
     "httpx>=0.29.0",
     "mutagen>=1.48.1",
     "platformdirs>=4.15.1",

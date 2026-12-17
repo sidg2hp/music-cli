@@ -13,6 +13,11 @@ class State:
         match event.get("event"):
             case "property-change":
                 self.values[event["name"]] = event.get("data")
+            case "client-message":
+                if event.get("args") == ["music-next"]:
+                    self.outcome = "next"
+                elif event.get("args") == ["music-previous"]:
+                    self.outcome = "previous"
             case "file-loaded":
                 self.loaded = True
             case "shutdown":

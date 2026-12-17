@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.4 preview
+
+- Added optional `music tui` with responsive queue, artwork, themes and ASCII controls.
+- Added a local FFmpeg spectrum, live equalizer presets and opt-in local gapless playback.
+
+## 0.3 preview
+
+- Save ordered playlists and exchange local tracks in M3U8 format.
+- Browse artists, find related music and play a shuffled radio queue.
+- Display timed local lyrics and inspect monthly listening counts.
+
+## 0.2 preview
+
+- Run an audio queue in the background and control it from another shell.
+- Schedule a sleep timer, opt into notifications and use supported media keys.
+
 ## 0.1.0 · Unreleased
 
 - Search local recordings and Creative Commons netlabel releases. Optional

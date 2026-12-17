@@ -12,6 +12,7 @@ save_history = true
 volume = 80
 quality = "ask"
 resume = true
+notifications = false
 
 [search]
 limit = 15
@@ -34,3 +35,23 @@ configuration, data, logs and cache. Keep JAMENDO_CLIENT_ID outside TOML.
 Private sessions suppress automatic history, resume checkpoints and artwork
 caching. They still contact configured online providers. Explicit favorites
 and exports are saved. Use the local source for offline playback.
+
+## Full-screen display and playback
+
+```sh
+music config set interface.theme ember
+music config set interface.artwork false
+music config set interface.ascii true
+music config set playback.equalizer voice
+music config set playback.gapless true
+```
+
+- Themes include night (default), ember, paper and mono. NO_COLOR forces mono.
+- Artwork defaults to on. Mono and ASCII mode both hide it. ASCII mode
+  defaults to off and replaces graphical controls with plain characters.
+- Equalizer choices are flat (default), bass, voice and bright. Press **e**
+  during playback to change the current queue without saving a new default.
+- Gapless playback defaults to off. With ask or best quality, consecutive
+  local tracks share an mpv process and preload the next file. Online tracks
+  load separately. Skipping, queue edits and changes in audio format can
+  interrupt the transition.

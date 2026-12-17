@@ -9,14 +9,18 @@ import typer
 
 from .albums import listing, release
 from .cache import cache
+from .commands import register, start
 from .config import config, settings
 from .discovery import registry, results
 from .doctor import doctor
 from .downloads import download
 from .errors import report
+from .lyrics import lyrics
 from .picker import pick
 from .playback import run_queue
-from .storage import favorites, history, private, resume
+from .playlists import app as playlists
+from .recommend import artist, radio, similar
+from .storage import favorites, history, private, resume, stats
 from .ui import notice, plain
 from .video import video as video_command
 
@@ -29,9 +33,16 @@ def show_version(value: bool):
         raise typer.Exit()
 
 
+app.add_typer(playlists, name="playlist")
+app.command()(artist)
+app.command()(similar)
+app.command()(radio)
+app.command()(lyrics)
+register(app)
 app.command()(config)
 app.command()(cache)
 app.command()(history)
+app.command()(stats)
 app.command()(favorites)
 app.command()(resume)
 app.command()(doctor)
@@ -58,12 +69,15 @@ def root(
 def play(
     query: Annotated[str, typer.Argument()] = "",
     video: bool = False,
+    background: bool = False,
     source: str = "",
     shuffle: bool = False,
     repeat: str = "off",
     quality: str = "",
 ):
     """Pick a song or local file."""
+    if video and background:
+        raise typer.BadParameter("Background mode supports audio only.")
     if video:
         return video_command(query or typer.prompt("Video"), source=source)
     sources = registry()
@@ -76,7 +90,9 @@ def play(
         )
         t = pick("Select recording", rows, [r.label() for r in rows])
         if isinstance(t, Album):
-            return album(t.id, shuffle, repeat, quality)
+            return album(t.id, shuffle, repeat, quality, background=background)
+        if background:
+            return start(sources, [t], quality, repeat, shuffle)
         action = run_queue(
             sources, [t], quality or settings().playback.quality, repeat, shuffle
         )
@@ -120,14 +136,44 @@ def album(
     repeat: str = "off",
     quality: str = "",
     list_only: bool = False,
+    background: bool = False,
 ):
     """Browse a release in disc order."""
     sources = registry()
     item = release(sources, query)
     notice(item.label() + " " + item.link)
     notice(listing(item))
+    if background and not list_only:
+        return start(sources, item.tracks, quality, repeat, shuffle)
     if not list_only:
         run_queue(sources, item.tracks, quality or settings().playback.quality, repeat, shuffle)
+
+
+@app.command()
+def tui(
+    query: Annotated[str, typer.Argument()] = "",
+    playlist: str = "",
+    album_mode: Annotated[bool, typer.Option("--album")] = False,
+    source: str = "",
+    quality: str = "",
+):
+    """Open the full-screen player for a song, album or saved playlist."""
+    from .playlists import play as play_list
+    from .screen import full
+
+    if playlist and (album_mode or query or source):
+        raise typer.BadParameter("Use --playlist NAME on its own.")
+    if album_mode and source:
+        raise typer.BadParameter("Choose an album by its provider ID.")
+    token = full.set(True)
+    try:
+        if playlist:
+            return play_list(playlist, quality=quality)
+        if album_mode:
+            return album(query or typer.prompt("Album"), quality=quality)
+        return play(query, source=source, quality=quality)
+    finally:
+        full.reset(token)
 
 
 def main():
@@ -139,6 +185,7 @@ def main():
     flags = [f for f in ("--private", "--debug", "--no-color") if f in args]
     args = [a for a in args if a not in flags]
     names = {c.name or c.callback.__name__ for c in app.registered_commands if c.callback}
+    names.update(group.name for group in app.registered_groups if group.name)
     if args and not args[0].startswith("-") and args[0] not in names:
         args.insert(0, "play")
     args = flags + args

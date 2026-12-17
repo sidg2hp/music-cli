@@ -39,24 +39,69 @@ def play_one(sources: Registry, t: Track, quality: str) -> str:
     raise MusicError("Playback failed. Try a different quality.")
 
 
+def continuous(q):
+    """Consume consecutive local entries, yielding back on a skip or queue edit."""
+    from pathlib import Path
+
+    from .audio import probe
+
+    with Player(q.volume, gapless=True) as player:
+        player.ipc.send(
+            "loadfile", q.tracks[q.index].id.removeprefix("local:"), "replace", request_id=1
+        )
+        while True:
+            current = q.tracks[q.index]
+            following = q.tracks[q.index + 1] if q.index + 1 < len(q.tracks) else None
+            if following and following.kind == "track" and following.id.startswith("local:"):
+                player.ipc.send(
+                    "loadfile", following.id.removeprefix("local:"), "append-play", request_id=1
+                )
+            else:
+                following = None
+            media = probe(Path(current.id.removeprefix("local:")))
+            notice(current.label() + " " + describe(media))
+            action = control(player, current, media)
+            if action == "error":
+                notice("Skipped unreadable track: " + current.title, True)
+                return "skip"
+            if action != "finished" or q.repeat == "track" or not following:
+                return action
+            if q.index + 1 >= len(q.tracks) or q.tracks[q.index + 1] is not following:
+                return action
+            q.advance("finished")
+            for i in range(7):
+                player.ipc.send("unobserve_property", i)
+
+
 def run_queue(sources, tracks, quality, repeat="off", shuffle=False, session=None):
     from .queueing import Queue, active
 
     if not tracks:
         raise MusicError("No playable tracks.")
-    if repeat not in {"off", "track", "queue"}:
+    if repeat not in {"off", "track", "queue", "radio"}:
         raise MusicError("Choose repeat off, track or queue.")
     q = session or Queue(
         tracks.copy(), repeat=repeat, volume=settings().playback.volume, quality=quality
     )
     if shuffle:
         q.shuffle()
+    gapless = settings().playback.gapless and quality in {"ask", "best"}
     token = active.set(q)
     try:
         while True:
             track = q.tracks[q.index]
             try:
-                action = play_one(sources, track, quality)
+                if (
+                    gapless
+                    and track.kind == "track"
+                    and track.id.startswith("local:")
+                    and q.index + 1 < len(q.tracks)
+                    and q.tracks[q.index + 1].kind == "track"
+                    and q.tracks[q.index + 1].id.startswith("local:")
+                ):
+                    action = continuous(q)
+                else:
+                    action = play_one(sources, track, quality)
             except Exception:  # noqa: BLE001
                 if len(q.tracks) == 1:
                     raise
