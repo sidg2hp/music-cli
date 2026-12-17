@@ -8,3 +8,15 @@ def test_resolution():
     assert resolution([m], "720p") == m
     with pytest.raises(MusicError):
         resolution([m], "1080p")
+
+
+def test_video_switch():
+    from music_cli.controls import State, command
+
+    sent = []
+    s = State()
+    command("v", s, lambda *c: sent.append(c))
+    assert not sent
+    s.values["video-available"] = True
+    command("v", s, lambda *c: sent.append(c))
+    assert sent == [("cycle", "video")]
