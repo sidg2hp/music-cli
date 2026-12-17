@@ -39,3 +39,12 @@ def test_private(tmp_path):
         assert not list(tmp_path.rglob("*.sqlite"))
     finally:
         private.reset(token)
+
+
+def test_cache():
+    from music_cli.cache import cache, cached, files
+
+    assert cached("key", lambda: b"file") == b"file"
+    assert cached("key", lambda: b"new") == b"file"
+    cache("clear")
+    assert not files()

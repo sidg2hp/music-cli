@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from .albums import listing, release
+from .cache import cache
 from .config import config, settings
 from .discovery import registry, results
 from .doctor import doctor
@@ -29,6 +30,7 @@ def show_version(value: bool):
 
 
 app.command()(config)
+app.command()(cache)
 app.command()(history)
 app.command()(favorites)
 app.command()(resume)

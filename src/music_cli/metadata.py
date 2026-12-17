@@ -10,7 +10,7 @@ from .config import settings
 from .ui import notice
 
 
-def cover(url):
+def fetch(url):
     if not url.startswith("https://"):
         return None
     with httpx.stream("GET", url, timeout=6) as response:
@@ -21,6 +21,15 @@ def cover(url):
             if len(data) > 5_000_000:
                 return None
     if not data.startswith((b"\xff\xd8", b"\x89PNG")):
+        return None
+    return bytes(data)
+
+
+def cover(url):
+    from .cache import cached
+
+    data = cached(url, lambda: fetch(url))
+    if not data:
         return None
     pic = Picture()
     pic.type = 3
