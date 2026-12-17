@@ -29,6 +29,8 @@ def command(key, state, send):
         state.outcome = {"n": "next", "p": "previous", "a": "add", "c-i": "queue"}[key]
     if key == "r" and (q := active.get()):
         q.repeat = {"off": "track", "track": "queue", "queue": "off"}[q.repeat]
+    if key == "s" and (q := active.get()):
+        q.shuffle()
     if key == "h":
         state.help = not state.help
     if key == "escape":
@@ -67,6 +69,7 @@ def control(player, t, m):
         command(event.key_sequence[0].key, state, ipc.send)
 
     for key in (
+        "s",
         "r",
         "n",
         "p",

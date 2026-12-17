@@ -43,13 +43,18 @@ def root(
 
 
 @app.command()
-def play(query: Annotated[str, typer.Argument()] = "", repeat: str = "off", quality: str = ""):
+def play(
+    query: Annotated[str, typer.Argument()] = "",
+    shuffle: bool = False,
+    repeat: str = "off",
+    quality: str = "",
+):
     """Pick a song or local file."""
     rows = asyncio.run(
         results(registry(), query or typer.prompt("Search"), limit=settings().search.limit)
     )
     t = pick("Select recording", rows, [f"{i}   {r.label()}" for i, r in enumerate(rows, 1)])
-    run_queue(registry(), [t], quality or settings().playback.quality, repeat)
+    run_queue(registry(), [t], quality or settings().playback.quality, repeat, shuffle)
 
 
 @app.command()
@@ -81,13 +86,21 @@ def info(key: str):
 
 
 @app.command()
-def album(query: str, repeat: str = "off", quality: str = "", list_only: bool = False):
+def album(
+    query: str,
+    shuffle: bool = False,
+    repeat: str = "off",
+    quality: str = "",
+    list_only: bool = False,
+):
     """Browse a release in disc order."""
     item = release(registry(), query)
     notice(item.label() + " " + item.link)
     notice(listing(item))
     if not list_only:
-        run_queue(registry(), item.tracks, quality or settings().playback.quality, repeat)
+        run_queue(
+            registry(), item.tracks, quality or settings().playback.quality, repeat, shuffle
+        )
 
 
 def main():

@@ -10,6 +10,22 @@ class Queue:
     index: int = 0
     repeat: str = "off"
     failures: int = 0
+    original: list[Track] | None = None
+
+    def shuffle(self):
+        import random
+
+        current = self.tracks[self.index]
+        if self.original is None:
+            self.original = self.tracks.copy()
+            self.tracks.pop(self.index)
+            random.shuffle(self.tracks)
+            self.tracks.insert(0, current)
+            self.index = 0
+        else:
+            self.tracks = self.original
+            self.original = None
+            self.index = next(i for i, t in enumerate(self.tracks) if t is current)
 
     def advance(self, action):
         if action in {"quit", "back"}:
@@ -44,6 +60,8 @@ def browse(q: Queue, action: str):
     if action == "add":
         rows = asyncio.run(results(registry(), typer.prompt("Add track")))
         q.tracks.append(pick("Add to queue", rows, [t.label() for t in rows]))
+        if q.original is not None:
+            q.original.append(q.tracks[-1])
         return "continue"
     index = pick(
         "Queue",
@@ -57,10 +75,13 @@ def browse(q: Queue, action: str):
         q.index = index
         return "jump"
     if choice == "remove" and index != q.index:
-        q.tracks.pop(index)
+        removed = q.tracks.pop(index)
+        if q.original is not None:
+            q.original.remove(removed)
         if index < q.index:
             q.index -= 1
     if choice == "clear":
         q.tracks = [q.tracks[q.index]]
+        q.original = None
         q.index = 0
     return "continue"
