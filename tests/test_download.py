@@ -51,3 +51,22 @@ def test_warning(tmp_path, monkeypatch):
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
     with pytest.raises(MusicError, match="allow-lossy"):
         export(Track("local:1", "title"), Media("mp3", "x", 128), "flac", "", tmp_path, False)
+
+
+def test_metadata(tmp_path):
+    import shutil
+    import wave
+
+    import mutagen
+
+    from music_cli.downloads import Media, save
+
+    if not all(shutil.which(x) for x in ("ffmpeg", "ffprobe")):
+        pytest.skip("requires FFmpeg")
+    p = tmp_path / "a.wav"
+    with wave.open(str(p), "wb") as f:
+        f.setparams((1, 2, 8000, 0, "NONE", ""))
+        f.writeframes(bytes(16000))
+    dest = p.with_suffix(".flac")
+    save(Track("local:1", "Name", "Artist"), Media("pcm_s16le", str(p)), dest, "flac")
+    assert mutagen.File(dest)["title"] == ["Name"]

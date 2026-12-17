@@ -76,6 +76,10 @@ def save(t, m, dest, fmt="original", bitrate=""):
         from .convert import convert
 
         raw = convert(raw, fmt, bitrate)
+        if fmt != "original" or not t.id.startswith("local:"):
+            from .metadata import tag
+
+            tag(raw, t)
         try:
             os.link(raw, dest)
         except FileExistsError:
