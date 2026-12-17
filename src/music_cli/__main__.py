@@ -13,7 +13,7 @@ from .discovery import registry, results
 from .doctor import doctor
 from .errors import report
 from .picker import pick
-from .playback import play_one
+from .playback import run_queue
 from .ui import notice, plain
 
 app = typer.Typer(no_args_is_help=False, pretty_exceptions_enable=False)
@@ -49,7 +49,7 @@ def play(query: Annotated[str, typer.Argument()] = "", quality: str = ""):
         results(registry(), query or typer.prompt("Search"), limit=settings().search.limit)
     )
     t = pick("Select recording", rows, [f"{i}   {r.label()}" for i, r in enumerate(rows, 1)])
-    play_one(registry(), t, quality or settings().playback.quality)
+    run_queue(registry(), [t], quality or settings().playback.quality)
 
 
 @app.command()
@@ -81,11 +81,13 @@ def info(key: str):
 
 
 @app.command()
-def album(query: str):
+def album(query: str, quality: str = "", list_only: bool = False):
     """Browse a release in disc order."""
     item = release(registry(), query)
     notice(item.label() + " " + item.link)
     notice(listing(item))
+    if not list_only:
+        run_queue(registry(), item.tracks, quality or settings().playback.quality)
 
 
 def main():

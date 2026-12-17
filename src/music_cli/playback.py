@@ -32,3 +32,26 @@ def play_one(sources: Registry, t: Track, quality: str) -> str:
             break
         notice("Refreshing stream…")
     raise MusicError("Playback failed. Try a different quality.")
+
+
+def run_queue(sources, tracks, quality):
+    from .queueing import Queue, active
+
+    if not tracks:
+        raise MusicError("No playable tracks.")
+    q = Queue(tracks.copy())
+    token = active.set(q)
+    try:
+        while True:
+            track = q.tracks[q.index]
+            try:
+                action = play_one(sources, track, quality)
+            except Exception:  # noqa: BLE001
+                if len(q.tracks) == 1:
+                    raise
+                notice("Skipped unavailable track: " + track.title, True)
+                action = "skip"
+            if not q.advance(action):
+                return action
+    finally:
+        active.reset(token)
