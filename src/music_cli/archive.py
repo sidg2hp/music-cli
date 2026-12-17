@@ -83,13 +83,22 @@ class Archive(Provider):
     name = "archive"
     capabilities = frozenset(["track", "album", "play", "download"])
 
+    def __init__(self):
+        self.releases: dict[str, tuple] = {}
+
     async def load(self, uid):
+        if uid in self.releases:
+            return self.releases[uid]
         if not re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.-]*", uid):
             raise MusicError("Invalid archive ID.")
         async with httpx.AsyncClient(follow_redirects=True, timeout=9) as client:
             r = await client.get(f"{BASE}/metadata/{uid}")
             r.raise_for_status()
-            return release(uid, r.json())
+            item = release(uid, r.json())
+            if len(self.releases) >= 12:
+                self.releases.pop(next(iter(self.releases)))
+            self.releases[uid] = item
+            return item
 
     async def get(self, key):
         album, _ = await self.load(key.split(":")[1])

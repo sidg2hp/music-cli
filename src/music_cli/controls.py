@@ -157,7 +157,9 @@ def control(player, t, m):
 
             try:
                 download(t.id)
-            except (MusicError, KeyboardInterrupt):
+            except MusicError as exc:
+                state.values["favorite"] = " · " + str(exc)
+            except KeyboardInterrupt:
                 pass
             state.outcome = ""
             continue

@@ -42,11 +42,13 @@ app.command()(video_command)
 @app.callback(invoke_without_command=True)
 def root(
     ctx: typer.Context,
-    no_color: bool = False,
+    no_color: Annotated[bool, typer.Option("--no-color")] = False,
     version_flag: bool = typer.Option(False, "--version", callback=show_version, is_eager=True),
 ):
     """Search and play music. Use music "song name" for quick playback."""
-    if no_color:
+    if no_color or (
+        ctx.invoked_subcommand not in {"config", "doctor"} and not settings().colors
+    ):
         plain()
     if ctx.invoked_subcommand is None:
         play()
@@ -56,6 +58,7 @@ def root(
 def play(
     query: Annotated[str, typer.Argument()] = "",
     video: bool = False,
+    source: str = "",
     shuffle: bool = False,
     repeat: str = "off",
     quality: str = "",
@@ -63,11 +66,23 @@ def play(
     """Pick a song or local file."""
     if video:
         return video_command(query or typer.prompt("Video"))
-    rows = asyncio.run(
-        results(registry(), query or typer.prompt("Search"), limit=settings().search.limit)
-    )
-    t = pick("Select recording", rows, [f"{i}   {r.label()}" for i, r in enumerate(rows, 1)])
-    run_queue(registry(), [t], quality or settings().playback.quality, repeat, shuffle)
+    sources = registry()
+    query = query or typer.prompt("Search")
+    from .models import Album
+
+    while True:
+        rows = asyncio.run(
+            results(sources, query, source=source, limit=settings().search.limit)
+        )
+        t = pick("Select recording", rows, [r.label() for r in rows])
+        if isinstance(t, Album):
+            return album(t.id, shuffle, repeat, quality)
+        action = run_queue(
+            sources, [t], quality or settings().playback.quality, repeat, shuffle
+        )
+        if action != "back" or not sys.stdin.isatty():
+            break
+        query = typer.prompt("Search")
 
 
 @app.command()
@@ -85,7 +100,7 @@ def search(
     if json:
         typer.echo(js.dumps([asdict(t) for t in rows], ensure_ascii=False))
     elif not rows:
-        notice("No results. Configure search.directories or JAMENDO_CLIENT_ID.")
+        notice("No matches. Try another title or check music doctor.")
     else:
         for t in rows:
             notice(t.label() + "  " + t.id + " " + t.link)
@@ -107,13 +122,12 @@ def album(
     list_only: bool = False,
 ):
     """Browse a release in disc order."""
-    item = release(registry(), query)
+    sources = registry()
+    item = release(sources, query)
     notice(item.label() + " " + item.link)
     notice(listing(item))
     if not list_only:
-        run_queue(
-            registry(), item.tracks, quality or settings().playback.quality, repeat, shuffle
-        )
+        run_queue(sources, item.tracks, quality or settings().playback.quality, repeat, shuffle)
 
 
 def main():
@@ -122,9 +136,12 @@ def main():
             if hasattr(stream, "reconfigure"):
                 stream.reconfigure(encoding="utf-8")
     args = sys.argv[1:]
+    flags = [f for f in ("--private", "--debug", "--no-color") if f in args]
+    args = [a for a in args if a not in flags]
     names = {c.name or c.callback.__name__ for c in app.registered_commands if c.callback}
     if args and not args[0].startswith("-") and args[0] not in names:
         args.insert(0, "play")
+    args = flags + args
     if "--private" in args:
         private.set(True)
         args.remove("--private")

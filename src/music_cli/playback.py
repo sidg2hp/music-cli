@@ -26,7 +26,7 @@ def play_one(sources: Registry, t: Track, quality: str) -> str:
     provider = sources.source(t.id)
     if "play" not in provider.capabilities:
         notice("Open in service: " + t.link)
-        return "next"
+        return "skip"
     for attempt in range(2):
         options = asyncio.run(provider.formats(t))
         m = choose(options, quality, t.duration)

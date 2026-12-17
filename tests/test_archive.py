@@ -18,3 +18,11 @@ def test_archive_license():
     a, choices = release("id", data)
     assert len(a.tracks) == 1
     assert [m.codec for m in choices[a.tracks[0].id]] == ["flac", "mp3"]
+
+
+async def test_cache_reuse():
+    from music_cli.archive import Archive
+
+    a = Archive()
+    a.releases["test"] = ("album", {})
+    assert (await a.load("test"))[0] == "album"
