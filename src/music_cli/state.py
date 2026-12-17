@@ -18,7 +18,7 @@ class State:
             case "shutdown":
                 self.outcome = "quit"
             case "end-file":
-                self.outcome = "error" if event.get("reason") == "error" else "next"
+                self.outcome = "error" if event.get("reason") == "error" else "finished"
         if event.get("request_id") == 1 and event.get("error") != "success":
             self.outcome = "error"
 
