@@ -17,6 +17,10 @@ def registry():
     cfg = settings().search
     sources = Registry()
     sources.add(Local(cfg.directories))
+    if cfg.audius:
+        from .audius import Audius
+
+        sources.add(Audius())
     if cfg.archive:
         sources.add(Archive())
     if token := os.getenv("JAMENDO_CLIENT_ID"):

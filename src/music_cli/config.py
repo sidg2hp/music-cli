@@ -31,6 +31,7 @@ class Search(Strict):
     directories: list[str] = []
     experimental: bool = False
     archive: bool = True
+    audius: bool = False
 
 
 class Download(Strict):

@@ -97,3 +97,41 @@ async def test_provider_contract():
     broken.name = "bad:name"
     with pytest.raises(MusicError, match="Invalid"):
         r.add(broken)
+
+
+async def test_audius(monkeypatch):
+    from music_cli.audio import select
+    from music_cli.config import config
+    from music_cli.discovery import registry, results
+
+    assert "audius" not in registry()
+    config("set", "search.audius", "true")
+    providers = registry()
+    p = providers["audius"]
+    row = {
+        "id": "abc",
+        "title": "Test",
+        "is_streamable": True,
+        "is_stream_gated": False,
+        "access": {"stream": True},
+    }
+
+    async def request(path, **kw):
+        if path == "search":
+            return [None, {}, dict(row, is_stream_gated=True), dict(row, access={}), row]
+        assert path == "abc"
+        return row
+
+    monkeypatch.setattr(p, "request", request)
+    (t,) = await results(providers, "Test", source="audius")
+    assert [t] == await results(providers, "audius:abc")
+    assert not await p.formats(t, True)
+    streams = await p.formats(t)
+    assert "/abc/stream?" in streams[0].url
+    with pytest.raises(MusicError):
+        select(streams, "lossless")
+    row["access"] = {"stream": False}
+    with pytest.raises(MusicError, match="unavailable"):
+        await p.formats(t)
+    with pytest.raises(MusicError, match="Invalid"):
+        await p.get("audius:../abc")
