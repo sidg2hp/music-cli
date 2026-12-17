@@ -5,6 +5,16 @@ Use Python 3.12 or newer with uv. Install mpv for playback, and FFmpeg
 `uv tool install .` and then `music doctor`. Run `uv tool update-shell` if
 uv reports that the tool directory is outside PATH.
 
+## Public music playback
+
+Install [Node.js](https://nodejs.org/en/download/) 22 or newer or
+[Deno](https://deno.com/) 2.3 or newer on PATH for the
+[yt-dlp JavaScript runtime](https://github.com/yt-dlp/yt-dlp/wiki/EJS).
+Check `node --version` or `deno --version` in the terminal running music-cli.
+The Python dependencies include ytmusicapi, yt-dlp and the matching EJS package.
+If upgrading from the catalogue preview run `uv tool install --reinstall .`
+and `music config set search.experimental true`.
+
 ## Windows and Git Bash
 
 In PowerShell install the media tools and uv:

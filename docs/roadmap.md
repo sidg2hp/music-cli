@@ -27,4 +27,6 @@ The first ten pull requests cover the MVP. Each builds on the previous phase.
 10. [Background controls, media keys, notifications and sleep timer](https://github.com/sidg2hp/music-cli/pull/13) · merged.
 11. [Playlists, discovery, local lyrics and listening counts](https://github.com/sidg2hp/music-cli/pull/14) · merged.
 12. [Full-screen player, artwork, spectrum, equalizer and gapless playback](https://github.com/sidg2hp/music-cli/pull/15) · merged.
-13. [Provider compatibility, Audius, Subsonic and plugins](https://github.com/sidg2hp/music-cli/pull/16) · in review.
+13. [Provider compatibility, Audius, Subsonic and plugins](https://github.com/sidg2hp/music-cli/pull/16) · merged.
+
+14. [Public YouTube Music playback and Spotify track matching](https://github.com/sidg2hp/music-cli/pull/17) · in review.

@@ -7,7 +7,7 @@
 | audius | Enable search.audius | Public song search and streaming |
 | subsonic | Enable search.subsonic and set server credentials | Song and album search, original streams |
 | jamendo | JAMENDO_CLIENT_ID | Catalogue, playback and per-track permitted downloads |
-| ytmusic | Optional catalogue extra and opt-in | Experimental discovery and external links |
+| ytmusic | Node.js 22+ or Deno 2.3+, search.experimental | Song and album playback, compatible music videos |
 
 Archive searches use release metadata and a bounded set of six matching
 releases per query. The collection is incomplete. Inspect the item page
@@ -18,11 +18,35 @@ The public example ID returned a suspension error during development.
 A track needs a positive download flag and a valid HTTPS download URL.
 The [API documentation](https://developer.jamendo.com/v3.0/tracks) lists format options.
 
-Only enable unofficial catalogue access where authorized by the
-[service](https://www.youtube.com/static?template=terms). Install with
-`uv tool install --reinstall '.[catalogue]'` from a checkout and enable
-`music config set search.experimental true`. Provider changes can break this
-integration. The app does not extract media from YouTube.
+## YouTube Music and shared links
+
+```sh
+music config set search.experimental true
+music search "Led Zeppelin Stairway to Heaven" --source ytmusic
+music play "Led Zeppelin Stairway to Heaven" --source ytmusic --first --quality best
+music tui "Led Zeppelin Stairway to Heaven" --source ytmusic
+music album "Led Zeppelin IV" --list-only
+music play "https://open.spotify.com/track/5CQ30WqJwcep0pYcV4AMNc" --quality best
+music video "https://www.youtube.com/watch?v=iXQUu5Dti4g" --resolution best
+```
+
+[ytmusicapi](https://github.com/sigma67/ytmusicapi) searches without account
+credentials. Results keep the service ranking. Verify artist and release in
+the picker before playing if the exact version matters. [yt-dlp](https://github.com/yt-dlp/yt-dlp)
+resolves temporary HTTPS streams at playback time. mpv plays the chosen
+stream. Audio variants are lossy with approximate rates. Video requires
+a combined audio/video format. The provider does not export recordings.
+
+Public Spotify track links use the page title and artist to find a YouTube
+Music recording, preferring the same album. Versions can differ. No Spotify
+account, playlist access or Spotify audio is involved. A submitted Spotify link
+contacts Spotify and sends the artist and title to YouTube Music. YouTube watch
+and youtu.be links select the corresponding recording directly.
+
+This unofficial integration depends on service availability and may break.
+Use it where permitted by the [service](https://www.youtube.com/static?template=terms).
+Restricted or unavailable tracks may fail. The CLI does not request account cookies.
+Use `music config set search.experimental false` to disable this provider.
 
 ## Audius
 
