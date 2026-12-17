@@ -153,3 +153,8 @@ def test_m3u8(tmp_path, songs):
         with catalog() as db:
             with pytest.raises(MusicError):
                 read(db, "partial")
+
+
+def test_artist(songs):
+    listing = invoke("artist", "Artist", "--source", "local")
+    assert "Albums" in listing and "First" in listing and "Second" in listing
