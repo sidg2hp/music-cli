@@ -1,11 +1,18 @@
 [project]
 name = "music-cli"
-version = "0.0.1"
+version = "0.0.2"
 authors = [
     { name = "sidg2hp", email = "149054853+sidg2hp@users.noreply.github.com" }
 ]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "platformdirs>=4.15.1",
+    "prompt-toolkit>=3.0.53",
+    "pydantic>=2.14.4",
+    "rich>=15.0.0",
+    "tomli-w>=1.2.0",
+    "typer>=0.29.4",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -34,3 +41,4 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"

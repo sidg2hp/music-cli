@@ -1,0 +1,28 @@
+import json as js
+import os
+import shutil
+
+import typer
+
+from .config import settings
+from .ui import notice
+
+
+def doctor(json: bool = False):
+    """Inspect media dependencies and settings without exposing secrets."""
+    result = {name: bool(shutil.which(name)) for name in ("mpv", "ffmpeg", "ffprobe", "yt-dlp")}
+    result["Jamendo client ID"] = bool(os.getenv("JAMENDO_CLIENT_ID"))
+    try:
+        settings()
+        result["configuration"] = True
+    except (ValueError, OSError):
+        result["configuration"] = False
+    if json:
+        typer.echo(js.dumps(result))
+    else:
+        for name, ok in result.items():
+            notice(f"{name}: {'available' if ok else 'missing or invalid'}")
+        if not result["mpv"]:
+            notice("Install mpv for playback. FFmpeg provides conversion and inspection.")
+    if not result["configuration"]:
+        raise typer.Exit(1)
