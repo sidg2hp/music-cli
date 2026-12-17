@@ -38,3 +38,39 @@ filesystem must support hard links for atomic completion.
 Search and history JSON are arrays. Doctor returns a map of capability checks.
 Application failures return exit code 1 and JSON diagnostics on stderr in JSON
 mode. CLI syntax errors use Typer's standard exit code 2.
+
+## Background player
+
+Use `music play QUERY --background` or `music album QUERY --background --shuffle`.
+The picker runs before detaching. The worker uses best available quality when
+the preference is ask. Video and link-only providers cannot run in the background.
+
+| Command | Effect |
+| --- | --- |
+| `music now --json` | Current title, artist, status, position, duration, volume and remaining sleep seconds |
+| `music pause`, `music unpause`, `music toggle` | Control the running player |
+| `music next`, `music previous` | Move within the queue |
+| `music volume 42` | Set mpv volume between 0 and 100 |
+| `music sleep 45s`, `music sleep 1h` | Stop after a duration up to 24 hours, including time paused |
+| `music sleep off` | Cancel the timer |
+| `music stop` | End playback and shut down the worker |
+
+`music resume` restores a saved session in the foreground. To continue a
+paused background worker use `music unpause`. Use the same MUSIC_HOME in
+each shell. The worker uses authenticated local JSON messages over a Unix
+socket or a Windows named pipe. No TCP port is opened. Do not share the
+player state directory. Stop playback before upgrading an installation.
+
+### Desktop controls
+
+On macOS and Windows, mpv receives system media keys when supported by the
+desktop. Next and previous keys are routed to the CLI queue. On Linux,
+optionally install [mpv-mpris](https://github.com/hoyon/mpv-mpris) and set
+`MUSIC_MPRIS_PLUGIN` to the absolute path of its trusted mpris.so file.
+The plugin runs native code. Desktop controls apply to the current mpv
+recording. Use the CLI for reliable queue navigation.
+
+Enable track notifications with `music config set playback.notifications true`.
+Linux uses notify-send and macOS uses osascript. Notifications default to off
+and are suppressed by --private. Other system media displays may still show
+metadata. WSLg and physical desktop media keys require manual verification.

@@ -67,13 +67,24 @@ def control(player, t, m):
                 session.volume = int(state.values["volume"])
             checkpoint(session)
 
+    from .remote import service
+
+    server = service.get()
+
     def pump():
         nonlocal last, start
         while not state.outcome:
             try:
-                state.update(ipc.events.get_nowait())
+                event = ipc.events.get_nowait()
+                state.update(event)
+                if event.get("event") == "file-loaded":
+                    from .desktop import announce
+
+                    announce(t)
             except queue.Empty:
                 break
+        if server and not state.outcome:
+            server.poll(state, t, ipc.send)
         if state.loaded and start:
             ipc.send("seek", start, "absolute+exact")
             start = 0
@@ -84,8 +95,13 @@ def control(player, t, m):
             state.outcome = "quit"
 
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        from .worker import runtime
+
         while not state.outcome:
             pump()
+            if server and server.startup and state.loaded and not state.outcome:
+                (runtime() / server.startup).touch()
+                server.startup = None
             time.sleep(0.05)
         save()
         if state.loaded:

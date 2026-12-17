@@ -9,6 +9,7 @@ import typer
 
 from .albums import listing, release
 from .cache import cache
+from .commands import register, start
 from .config import config, settings
 from .discovery import registry, results
 from .doctor import doctor
@@ -29,6 +30,7 @@ def show_version(value: bool):
         raise typer.Exit()
 
 
+register(app)
 app.command()(config)
 app.command()(cache)
 app.command()(history)
@@ -58,12 +60,15 @@ def root(
 def play(
     query: Annotated[str, typer.Argument()] = "",
     video: bool = False,
+    background: bool = False,
     source: str = "",
     shuffle: bool = False,
     repeat: str = "off",
     quality: str = "",
 ):
     """Pick a song or local file."""
+    if video and background:
+        raise typer.BadParameter("Background mode supports audio only.")
     if video:
         return video_command(query or typer.prompt("Video"), source=source)
     sources = registry()
@@ -76,7 +81,9 @@ def play(
         )
         t = pick("Select recording", rows, [r.label() for r in rows])
         if isinstance(t, Album):
-            return album(t.id, shuffle, repeat, quality)
+            return album(t.id, shuffle, repeat, quality, background=background)
+        if background:
+            return start(sources, [t], quality, repeat, shuffle)
         action = run_queue(
             sources, [t], quality or settings().playback.quality, repeat, shuffle
         )
@@ -120,12 +127,15 @@ def album(
     repeat: str = "off",
     quality: str = "",
     list_only: bool = False,
+    background: bool = False,
 ):
     """Browse a release in disc order."""
     sources = registry()
     item = release(sources, query)
     notice(item.label() + " " + item.link)
     notice(listing(item))
+    if background and not list_only:
+        return start(sources, item.tracks, quality, repeat, shuffle)
     if not list_only:
         run_queue(sources, item.tracks, quality or settings().playback.quality, repeat, shuffle)
 

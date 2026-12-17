@@ -5,6 +5,7 @@ import tempfile
 import uuid
 from pathlib import Path
 
+from .desktop import desktop_args
 from .errors import MusicError
 from .ipc import IPC
 
@@ -32,6 +33,13 @@ class Player:
             f"--volume={volume}",
             "--input-ipc-server=" + self.address,
         ]
+        args.extend(desktop_args())
+        keys = Path(self.temp.name) / "input.conf"
+        keys.write_text(
+            "NEXT script-message music-next\nPREV script-message music-previous\nPLAYPAUSE cycle pause\n",
+            encoding="utf8",
+        )
+        args.append("--input-conf=" + str(keys))
         if not video:
             args.append("--vid=no")
         if os.getenv("MUSIC_NULL_AUDIO") == "1":
