@@ -32,3 +32,28 @@ def test_tui_scope(monkeypatch):
     )
     tui("Title")
     assert seen == [("Title", True)] and not full.get()
+
+
+def test_art_layout():
+    from music_cli.art import blocks
+
+    assert not blocks(b"corrupt")
+    art = blocks(bytes([255, 0, 0]) * 400)
+    assert art[0][0] == ("fg:#ff0000 bg:#ff0000", "▀")
+    t = Track("local:1", "Title" * 40)
+    s = State({"art": art})
+    for width in (40, 90):
+        text = fragment_list_to_text(frame(t, Media("flac", ""), s, None, width, 22))
+        assert ("▀" in text) == (width == 90)
+        assert max(map(get_cwidth, text.splitlines())) <= width
+
+
+def test_real_art(tmp_path):
+    import shutil
+
+    from music_cli.art import artwork
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("requires FFmpeg")
+    (tmp_path / "cover.png").write_bytes(b"P6\n20 20\n255\n" + bytes([40, 50, 100]) * 400)
+    assert len(artwork(Track("local:" + str(tmp_path / "demo.wav"), "Demo"))) == 10

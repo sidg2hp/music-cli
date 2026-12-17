@@ -36,6 +36,9 @@ def frame(t, m, state, q, width, height):
     vol = "muted" if v.get("mute") else f"{v.get('volume') or 0:.0f}%"
     margin = "  " if width >= 40 else ""
     inner = max(1, width - 2 * len(margin))
+    art = v.get("art") if width >= 64 and height >= 20 and not state.help else None
+    if art:
+        inner -= 23
     rows = []
 
     def line(text="", style=""):
@@ -59,6 +62,13 @@ def frame(t, m, state, q, width, height):
         line(lyrics if isinstance(lyrics, str) else lyrics.current(pos), TITLE)
     if v.get("favorite"):
         line(v["favorite"], ACCENT)
+    if art:
+        while len(rows) < len(art) + 2:
+            line()
+        for i, strip in enumerate(art, 2):
+            style, text = rows[i][0]
+            rows[i] = [("", margin), *strip, ("", "   "), (style, text[len(margin) :])]
+        inner += 23
     if state.help:
         for help_line in (
             "Space   Pause / play     ← →   Seek 5s     Shift 30s",

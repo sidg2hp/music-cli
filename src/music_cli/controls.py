@@ -108,6 +108,10 @@ def control(player, t, m):
         if state.loaded:
             record(t, state.values.get("time-pos") or 0)
         return state.outcome
+    if full.get():
+        from .art import load_cover
+
+        load_cover(t, state)
     keys = KeyBindings()
 
     def handle(event):
