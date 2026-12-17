@@ -134,6 +134,8 @@ def download(
     quality: str = "",
     output: str = "",
     allow_lossy_conversion: bool = False,
+    album: bool = False,
+    retry: bool = False,
 ):
     """Export eligible audio. Formats: original, flac, mp3, wav, aac, alac, m4a, opus, ogg."""
     from .audio import choose
@@ -143,6 +145,50 @@ def download(
 
     cfg = settings()
     sources = registry()
+    if album:
+        import sys
+
+        import typer
+
+        from .albums import listing, release
+        from .ui import notice
+
+        item = release(sources, query)
+        notice(listing(item))
+        notice(
+            f"Export {len(item.tracks)} tracks as {format or cfg.download.format}. Unavailable downloads will be skipped."
+        )
+        if sys.stdin.isatty() and not typer.confirm("Download album?"):
+            return
+        counts = {"saved": 0, "skipped": 0, "failed": 0}
+        for track in item.tracks:
+            for attempt in range(1 + int(retry)):
+                try:
+                    m = choose(
+                        options(sources, track), quality or cfg.playback.quality, track.duration
+                    )
+                    status = export(
+                        track,
+                        m,
+                        format or cfg.download.format,
+                        bitrate,
+                        output or cfg.download.directory,
+                        allow_lossy_conversion,
+                    )
+                    counts[status] += 1
+                    break
+                except MusicError as exc:
+                    notice(str(exc), True)
+                    counts["skipped"] += 1
+                    break
+                except Exception:
+                    if attempt == int(retry):
+                        notice("Failed: " + track.title, True)
+                        counts["failed"] += 1
+        notice(" · ".join(f"{key}: {count}" for key, count in counts.items()))
+        if counts["failed"]:
+            raise typer.Exit(1)
+        return
     rows = asyncio.run(results(sources, query))
     t = pick("Download", rows, [r.label() for r in rows])
     m = choose(options(sources, t), quality or cfg.playback.quality, t.duration)

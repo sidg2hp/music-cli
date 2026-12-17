@@ -31,6 +31,8 @@ def command(key, state, send):
         q.repeat = {"off": "track", "track": "queue", "queue": "off"}[q.repeat]
     if key == "s" and (q := active.get()):
         q.shuffle()
+    if key == "d":
+        state.outcome = "download"
     if key == "h":
         state.help = not state.help
     if key == "escape":
@@ -69,6 +71,7 @@ def control(player, t, m):
         command(event.key_sequence[0].key, state, ipc.send)
 
     for key in (
+        "d",
         "s",
         "r",
         "n",
@@ -116,6 +119,15 @@ def control(player, t, m):
     while True:
         app.run()
         q = active.get()
+        if state.outcome == "download":
+            from .downloads import download
+
+            try:
+                download(t.id)
+            except (MusicError, KeyboardInterrupt):
+                pass
+            state.outcome = ""
+            continue
         if not q or state.outcome not in {"add", "queue"}:
             break
         try:
