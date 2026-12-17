@@ -18,7 +18,7 @@ from .errors import report
 from .picker import pick
 from .playback import run_queue
 from .playlists import app as playlists
-from .recommend import artist
+from .recommend import artist, similar
 from .storage import favorites, history, private, resume
 from .ui import notice, plain
 from .video import video as video_command
@@ -34,6 +34,7 @@ def show_version(value: bool):
 
 app.add_typer(playlists, name="playlist")
 app.command()(artist)
+app.command()(similar)
 register(app)
 app.command()(config)
 app.command()(cache)

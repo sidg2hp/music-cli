@@ -158,3 +158,8 @@ def test_m3u8(tmp_path, songs):
 def test_artist(songs):
     listing = invoke("artist", "Artist", "--source", "local")
     assert "Albums" in listing and "First" in listing and "Second" in listing
+
+
+def test_related(songs):
+    out = invoke("similar", "First", "--source", "local")
+    assert "Second" in out and "First" not in out
