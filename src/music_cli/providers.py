@@ -18,7 +18,7 @@ class Provider:
         return []
 
 
-BUILTINS = {"local", "archive", "jamendo", "ytmusic", "audius"}
+BUILTINS = {"local", "archive", "jamendo", "ytmusic", "audius", "subsonic"}
 CAPABILITIES = {"track", "album", "video", "play", "download"}
 
 

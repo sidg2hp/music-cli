@@ -170,3 +170,42 @@ def test_plugin_allowlist(monkeypatch):
     assert loaded == ["broken", "fake"]
     assert isinstance(sources["fake"], Fake)
     assert sources["local"].name == "local"
+
+
+async def test_subsonic(monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    from music_cli.subsonic import Subsonic
+
+    monkeypatch.setenv("SUBSONIC_USER", "listener")
+    monkeypatch.setenv("SUBSONIC_PASSWORD", "private-value")
+    for base in ["http://localhost", "https://user@host", "https://example.org/?token=bad"]:
+        monkeypatch.setenv("SUBSONIC_URL", base)
+        with pytest.raises(MusicError):
+            Subsonic()
+    monkeypatch.setenv("SUBSONIC_URL", "https://example.org/music/")
+    p = Subsonic()
+    song = {"title": "Demo", "id": "123", "track": 2, "suffix": "flac"}
+    album = {"name": "Demo", "id": "321", "song": [song, dict(song, id="007", track=1)]}
+
+    async def request(endpoint, **kw):
+        if endpoint == "search3":
+            assert kw["songCount"] == 0 and kw["albumCount"] == 5
+            return {"searchResult3": {"album": [album]}}
+        if endpoint == "getAlbum":
+            return {"album": album}
+        assert endpoint == "getSong" and kw["id"] == "123"
+        return {"song": song}
+
+    monkeypatch.setattr(p, "request", request)
+    (hit,) = await p.search("Demo", 5, "album")
+    release = await p.get(hit.id)
+    assert [t.number for t in release.tracks] == [1, 2]
+    t = await p.get("subsonic:123")
+    (m,) = await p.formats(t)
+    assert m.lossless and "private-value" not in m.url
+    assert "listener" not in repr(m) + repr(t)
+    params = parse_qs(urlsplit(m.url).query)
+    assert params["format"] == ["raw"] and params["id"] == ["123"]
+    assert m.url != (await p.formats(t))[0].url
+    assert not await p.formats(t, True)

@@ -17,6 +17,13 @@ def registry():
     cfg = settings().search
     sources = Registry()
     sources.add(Local(cfg.directories))
+    if cfg.subsonic:
+        from .subsonic import Subsonic
+
+        try:
+            sources.add(Subsonic())
+        except MusicError as exc:
+            notice(str(exc), True)
     if cfg.audius:
         from .audius import Audius
 
