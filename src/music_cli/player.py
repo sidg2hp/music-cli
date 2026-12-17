@@ -13,7 +13,9 @@ class Player:
     def __init__(self, volume: int, video=False):
         if not shutil.which("mpv"):
             raise MusicError("Install mpv to play music. See music doctor.")
-        self.temp = tempfile.TemporaryDirectory(prefix="music-")
+        self.temp = tempfile.TemporaryDirectory(
+            prefix="music-", dir="/tmp" if os.name == "posix" else None
+        )
         self.address = (
             r"\\.\pipe\music-" + uuid.uuid4().hex
             if os.name == "nt"

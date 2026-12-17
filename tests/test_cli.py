@@ -21,5 +21,5 @@ def test_version():
 
 
 def test_search_empty():
-    r = CliRunner().invoke(app, ["search", "missing", "--json"])
+    r = CliRunner().invoke(app, ["search", "missing", "--source", "local", "--json"])
     assert r.exit_code == 0 and r.stdout.strip() == "[]"

@@ -99,12 +99,31 @@ def export(t, m, fmt, bitrate, output, allow):
     from .filenames import target
     from .ui import notice
 
+    if fmt == "ask":
+        from .picker import pick
+
+        choices = ["original", *ENCODERS]
+        fmt = pick(
+            "Output format",
+            choices,
+            [
+                x.upper()
+                + (
+                    " · lossy source warning"
+                    if x in {"wav", "alac", "flac"} and not m.lossless
+                    else ""
+                )
+                for x in choices
+            ],
+        )
     if fmt != "original" and fmt not in ENCODERS:
         raise MusicError("Choose original, " + ", ".join(ENCODERS))
     if bitrate and not re.fullmatch("[1-9][0-9]*k", bitrate):
         raise MusicError("Use a bitrate such as 192k.")
     if bitrate and fmt in {"original", "flac", "alac", "wav"}:
         raise MusicError("Bitrate requires a lossy output format.")
+    if t.license_url:
+        notice(t.link + " · " + t.license_url)
     notice(f"{t.title} · {describe(m, t.duration)} → {fmt}")
     if not m.lossless and (
         fmt in {"flac", "alac", "wav"} or (bitrate and int(bitrate[:-1]) > m.kbps)
@@ -137,7 +156,7 @@ def download(
     album: bool = False,
     retry: bool = False,
 ):
-    """Export eligible audio. Formats: original, flac, mp3, wav, aac, alac, m4a, opus, ogg."""
+    """Export eligible audio. Formats: ask, original, flac, mp3, wav, aac, alac, m4a, opus, ogg."""
     from .audio import choose
     from .config import settings
     from .discovery import registry, results

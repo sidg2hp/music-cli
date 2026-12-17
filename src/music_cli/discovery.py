@@ -2,6 +2,7 @@ import asyncio
 import os
 from pathlib import Path
 
+from .archive import Archive
 from .config import settings
 from .errors import MusicError
 from .jamendo import Jamendo
@@ -16,6 +17,8 @@ def registry():
     cfg = settings().search
     sources = Registry()
     sources.add(Local(cfg.directories))
+    if cfg.archive:
+        sources.add(Archive())
     if token := os.getenv("JAMENDO_CLIENT_ID"):
         sources.add(Jamendo(token))
     if cfg.experimental:
@@ -29,10 +32,16 @@ def registry():
 async def results(
     sources: Registry, query: str, kind="track", source="", limit=15
 ) -> list[Track]:
-    if query.partition(":")[0] in sources and ":" in query:
+    if ":" in query and query.partition(":")[0] in {"local", "archive", "jamendo", "ytmusic"}:
+        if source and source != query.partition(":")[0]:
+            raise MusicError("Recording ID conflicts with --source.")
         return [await sources.source(query).get(query)]
     if query and len(query) < 240 and Path(query).expanduser().is_file() and "local" in sources:
+        if source and source != "local":
+            raise MusicError("Use --source local for a file.")
         return [await sources["local"].get("local:" + query)]
+    if not source and ("\\" in query or "/" in query or query.startswith("~")):
+        raise MusicError("File not found. Check the path or use an explicit search source.")
     pool = [sources.source(source)] if source else list(sources.values())
 
     async def fetch(p: Provider) -> list[Track]:

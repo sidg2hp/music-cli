@@ -10,6 +10,7 @@ class Media:
     bits: int = 0
     channels: int = 0
     height: int = 0
+    estimated: bool = False
 
     @property
     def lossless(self):
@@ -30,6 +31,7 @@ class Track:
     artwork: str = ""
     genre: str = ""
     kind: str = "track"
+    license_url: str = ""
 
     def label(self):
         length = f"{self.duration // 60}:{self.duration % 60:02}" if self.duration else ""

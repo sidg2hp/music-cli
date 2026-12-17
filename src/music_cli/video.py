@@ -7,10 +7,10 @@ from .picker import pick
 from .ui import notice
 
 
-def video(query: str, resolution: str = "ask"):
+def video(query: str, resolution: str = "ask", source: str = ""):
     """Choose a video or view its official service link."""
     sources = registry()
-    rows = asyncio.run(results(sources, query, "video"))
+    rows = asyncio.run(results(sources, query, "video", source))
     t = pick(
         "Videos",
         [r for r in rows if r.kind == "video"],

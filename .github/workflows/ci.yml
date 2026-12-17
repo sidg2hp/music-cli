@@ -20,6 +20,12 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python }}
+      - name: Install Linux media tools
+        if: runner.os == 'Linux' && matrix.python == '3.12'
+        run: sudo apt-get update && sudo apt-get install -y mpv ffmpeg
+      - name: Install macOS media tools
+        if: runner.os == 'macOS' && matrix.python == '3.12'
+        run: brew install mpv ffmpeg
       - run: uv sync --locked
       - run: uv run ruff format --check src tests
       - run: uv run ruff check src tests
