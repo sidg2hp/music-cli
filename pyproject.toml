@@ -1,6 +1,6 @@
 [project]
 name = "music-cli"
-version = "0.0.8"
+version = "0.0.9"
 authors = [
     { name = "sidg2hp", email = "149054853+sidg2hp@users.noreply.github.com" }
 ]
