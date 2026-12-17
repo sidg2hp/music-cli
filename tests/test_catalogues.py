@@ -80,14 +80,19 @@ async def test_youtube_playback(monkeypatch):
     row = {"title": "Song", "videoId": "abc", "artists": [{"name": "Artist"}]}
     client = SimpleNamespace(
         search=lambda *a, **kw: [row, {}],
-        get_album=lambda key: {"title": "Album", "tracks": [row]},
+        get_album=lambda key: {
+            "title": "Album",
+            "year": "1971",
+            "tracks": [dict(row, album="Album"), dict(row, isAvailable=False)],
+        },
         get_song=lambda key: {"videoDetails": row},
     )
     monkeypatch.setitem(sys.modules, "ytmusicapi", SimpleNamespace(YTMusic=lambda: client))
     provider = YouTube()
     (t,) = await provider.search("song", 1, "video")
     assert (await provider.get(t.id)).link.endswith("abc")
-    assert (await provider.get("ytmusic:album:x")).tracks[0].title == "Song"
+    (track,) = (await provider.get("ytmusic:album:x")).tracks
+    assert (track.title, track.album, track.year) == ("Song", "Album", "1971")
     assert "play" in provider.capabilities and "download" not in provider.capabilities
     row = {
         "url": "https://example.org/media",

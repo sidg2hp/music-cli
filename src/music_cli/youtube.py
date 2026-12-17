@@ -16,19 +16,22 @@ class YouTube(Provider):
         self.client = YTMusic()
 
     def parse(self, r, kind):
-        album = kind == "album"
-        key = r.get("browseId" if album else "videoId")
-        if not key:
+        is_album = kind == "album"
+        key = r.get("browseId" if is_album else "videoId")
+        if not key or r.get("isAvailable") is False:
             return None
         artist = ", ".join(a["name"] for a in r.get("artists") or [] if a.get("name"))
         covers = r.get("thumbnails") or []
-        link = "https://music.youtube.com/" + ("browse/" if album else "watch?v=") + key
-        cls = Album if album else Track
+        album = r.get("album") or ""
+        if isinstance(album, dict):
+            album = album.get("name", "")
+        link = "https://music.youtube.com/" + ("browse/" if is_album else "watch?v=") + key
+        cls = Album if is_album else Track
         return cls(
             f"ytmusic:{kind}:{key}",
             r["title"],
             artist,
-            (r.get("album") or {}).get("name", ""),
+            album,
             str(r.get("year") or ""),
             number=r.get("trackNumber") or 0,
             link=link,
@@ -51,7 +54,13 @@ class YouTube(Provider):
         if kind == "album":
             row = await asyncio.to_thread(self.client.get_album, uid)
             album = self.parse({**row, "browseId": uid}, kind)
-            album.tracks = [t for r in row["tracks"] if (t := self.parse(r, "track"))]
+            for entry in row["tracks"]:
+                if t := self.parse(entry, "track"):
+                    t.album = album.title
+                    t.artist = t.artist or album.artist
+                    t.artwork = t.artwork or album.artwork
+                    t.year = t.year or album.year
+                    album.tracks.append(t)
             return album
         data = await asyncio.to_thread(self.client.get_song, uid)
         row = data["videoDetails"]
