@@ -18,6 +18,11 @@ def command(key, state, send):
             (-1 if key.endswith("left") else 1) * (30 if key.startswith("s-") else 5),
             "relative+exact",
         )
+    if key == "m":
+        send("cycle", "mute")
+    if key in ("up", "down"):
+        value = (state.values.get("volume") or 0) + (5 if key == "up" else -5)
+        send("set_property", "volume", min(100, max(0, value)))
     if key == " ":
         send("cycle", "pause")
     if key in ("q", "c-c"):
@@ -51,7 +56,7 @@ def control(player, t, m):
     def handle(event):
         command(event.key_sequence[0].key, state, ipc.send)
 
-    for key in (" ", "q", "c-c", "left", "right", "s-left", "s-right"):
+    for key in ("up", "down", "m", " ", "q", "c-c", "left", "right", "s-left", "s-right"):
         keys.add(key)(handle)
 
     def refresh(app):
