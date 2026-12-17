@@ -23,6 +23,10 @@ def command(key, state, send):
     if key in ("up", "down"):
         value = (state.values.get("volume") or 0) + (5 if key == "up" else -5)
         send("set_property", "volume", min(100, max(0, value)))
+    if key == "h":
+        state.help = not state.help
+    if key == "escape":
+        state.outcome = "back"
     if key == " ":
         send("cycle", "pause")
     if key in ("q", "c-c"):
@@ -56,7 +60,20 @@ def control(player, t, m):
     def handle(event):
         command(event.key_sequence[0].key, state, ipc.send)
 
-    for key in ("up", "down", "m", " ", "q", "c-c", "left", "right", "s-left", "s-right"):
+    for key in (
+        "h",
+        "escape",
+        "up",
+        "down",
+        "m",
+        " ",
+        "q",
+        "c-c",
+        "left",
+        "right",
+        "s-left",
+        "s-right",
+    ):
         keys.add(key)(handle)
 
     def refresh(app):
@@ -65,7 +82,11 @@ def control(player, t, m):
             app.exit()
 
     def draw():
-        return render(t, m, state) + "\nSpace pause   q quit"
+        return render(t, m, state) + (
+            "\n← → seek 5s · Shift 30s · ↑ ↓ volume · m mute\nEsc back · h close help"
+            if state.help
+            else "\nSpace pause   h help   q quit"
+        )
 
     app: Application[None] = Application(
         layout=Layout(Window(FormattedTextControl(draw), height=5)),
