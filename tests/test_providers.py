@@ -209,3 +209,50 @@ async def test_subsonic(monkeypatch):
     assert params["format"] == ["raw"] and params["id"] == ["123"]
     assert m.url != (await p.formats(t))[0].url
     assert not await p.formats(t, True)
+
+
+def test_provider_listing(monkeypatch, capsys):
+    import json
+
+    from music_cli.__main__ import providers
+    from music_cli.config import config
+
+    monkeypatch.setenv("SUBSONIC_URL", "https://private.example.org")
+    monkeypatch.setenv("SUBSONIC_USER", "listener")
+    monkeypatch.setenv("SUBSONIC_PASSWORD", "secret")
+    config("set", "search.subsonic", "true")
+    config("set", "search.audius", "true")
+    capsys.readouterr()
+    providers(json=True)
+    raw = capsys.readouterr().out
+    data = json.loads(raw)
+    assert data["audius"] == ["play", "track"]
+    assert data["subsonic"] == ["album", "play", "track"]
+    assert not any(word in raw for word in ("private.example.org", "listener", "secret"))
+
+
+async def test_subsonic_protocol(monkeypatch):
+    import httpx
+
+    from music_cli.subsonic import Subsonic
+
+    monkeypatch.setenv("SUBSONIC_URL", "https://example.org/library")
+    monkeypatch.setenv("SUBSONIC_USER", "demo")
+    monkeypatch.setenv("SUBSONIC_PASSWORD", "sesame")
+    monkeypatch.setattr("music_cli.subsonic.secrets.token_hex", lambda size: "c19b2d")
+
+    async def respond(client, url):
+        request = httpx.Request("GET", url)
+        assert request.url.path == "/library/rest/search3.view"
+        assert request.url.params["t"] == "26719a1196d2a940705a59634eb18eab"
+        assert request.url.params["query"] == "A & B"
+        return httpx.Response(
+            200,
+            request=request,
+            json={"subsonic-response": {"status": "failed", "error": {"message": "private"}}},
+        )
+
+    monkeypatch.setattr(httpx.AsyncClient, "get", respond)
+    with pytest.raises(MusicError, match="Subsonic request failed") as error:
+        await Subsonic().search("A & B", 1, "track")
+    assert "private" not in str(error.value)
