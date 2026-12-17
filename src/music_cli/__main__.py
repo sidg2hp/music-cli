@@ -11,6 +11,7 @@ from .albums import listing, release
 from .config import config, settings
 from .discovery import registry, results
 from .doctor import doctor
+from .downloads import download
 from .errors import report
 from .picker import pick
 from .playback import run_queue
@@ -27,6 +28,7 @@ def show_version(value: bool):
 
 app.command()(config)
 app.command()(doctor)
+app.command()(download)
 
 
 @app.callback(invoke_without_command=True)
