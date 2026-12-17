@@ -82,6 +82,21 @@ account. One background queue can run per profile. See the
 [control guide](docs/commands.md#background-player) for album navigation,
 private mode and desktop integrations.
 
+## Keep a collection
+
+```sh
+music playlist create "Night shift"
+music playlist add "Night shift" ./recording.flac
+music playlist play "Night shift" --background
+music playlist export "Night shift" ./night.m3u8
+music stats --month
+```
+
+Try `music artist "Speck"`, `music similar "piano"` or
+`music radio "piano" --once` to explore related songs. During playback
+press **l** to follow a local recording's matching LRC file.
+See the [playlist and discovery guide](docs/commands.md#playlists-and-discovery).
+
 ## Save a recording
 
 ```sh

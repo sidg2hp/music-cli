@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3 preview
+
+- Save ordered playlists and exchange local tracks in M3U8 format.
+- Browse artists, find related music and play a shuffled radio queue.
+- Display timed local lyrics and inspect monthly listening counts.
+
 ## 0.2 preview
 
 - Run an audio queue in the background and control it from another shell.
