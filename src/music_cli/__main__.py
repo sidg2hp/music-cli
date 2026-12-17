@@ -15,7 +15,7 @@ from .downloads import download
 from .errors import report
 from .picker import pick
 from .playback import run_queue
-from .storage import history
+from .storage import history, resume
 from .ui import notice, plain
 from .video import video as video_command
 
@@ -30,6 +30,7 @@ def show_version(value: bool):
 
 app.command()(config)
 app.command()(history)
+app.command()(resume)
 app.command()(doctor)
 app.command()(download)
 app.command()(video_command)

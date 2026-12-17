@@ -14,3 +14,16 @@ def test_history():
     record(Track("id", "song"), 5)
     with database() as db:
         assert db.execute("SELECT position FROM play_history").fetchone()[0] == 5
+
+
+def test_resume():
+    from music_cli.models import Track
+    from music_cli.queueing import Queue
+    from music_cli.storage import checkpoint, restore
+
+    q = Queue([Track("x", "X"), Track("y", "Y")], 1, position=15)
+    q.shuffle()
+    checkpoint(q)
+    restored = restore()
+    restored.shuffle()
+    assert restored.index == 1 and restored.position == 15

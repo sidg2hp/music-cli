@@ -10,6 +10,9 @@ class Queue:
     index: int = 0
     repeat: str = "off"
     failures: int = 0
+    position: float = 0
+    volume: int = 80
+    quality: str = "ask"
     original: list[Track] | None = None
 
     def shuffle(self):
@@ -28,6 +31,7 @@ class Queue:
             self.index = next(i for i, t in enumerate(self.tracks) if t is current)
 
     def advance(self, action):
+        self.position = 0
         if action in {"quit", "back"}:
             return False
         self.failures = self.failures + 1 if action == "skip" else 0

@@ -72,3 +72,42 @@ def history(
             if json
             else "\n".join(f"{r['played']}   {r['label']}   {r['id']}" for r in rows)
         )
+
+
+def checkpoint(q):
+    if not recording() or not settings().playback.resume:
+        return
+    from dataclasses import asdict
+
+    with database() as db:
+        db.execute("INSERT OR REPLACE INTO sessions VALUES(1,?)", (js.dumps(asdict(q)),))
+
+
+def restore():
+    from .models import Track
+    from .queueing import Queue
+
+    with database() as db:
+        row = db.execute("SELECT payload FROM sessions WHERE id=1").fetchone()
+    if not row:
+        raise MusicError("No saved session.")
+    data = js.loads(row[0])
+    tracks = [Track(**item) for item in data.pop("tracks")]
+    original = data.pop("original")
+    q = Queue(tracks, **data)
+    if original:
+        remaining = tracks.copy()
+        q.original = []
+        for item in original:
+            i = next(i for i, t in enumerate(remaining) if t.id == item["id"])
+            q.original.append(remaining.pop(i))
+    return q
+
+
+def resume():
+    """Continue the last saved queue."""
+    from .discovery import registry
+    from .playback import run_queue
+
+    q = restore()
+    run_queue(registry(), q.tracks, q.quality, session=q)

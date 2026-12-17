@@ -10,7 +10,7 @@ from prompt_toolkit.layout.controls import FormattedTextControl
 from .errors import MusicError
 from .queueing import active, browse
 from .state import State
-from .storage import record
+from .storage import checkpoint, record
 from .view import render
 
 
@@ -54,12 +54,32 @@ def control(player, t, m):
     ):
         ipc.send("observe_property", i, name)
 
+    session = active.get()
+    start = session.position if session else 0
+    last = time.monotonic()
+
+    def save():
+        if session and state.loaded:
+            session.position = (
+                0 if state.outcome == "finished" else state.values.get("time-pos") or 0
+            )
+            if state.values.get("volume") is not None:
+                session.volume = int(state.values["volume"])
+            checkpoint(session)
+
     def pump():
+        nonlocal last, start
         while not state.outcome:
             try:
                 state.update(ipc.events.get_nowait())
             except queue.Empty:
                 break
+        if state.loaded and start:
+            ipc.send("seek", start, "absolute+exact")
+            start = 0
+        if time.monotonic() - last >= 10:
+            save()
+            last = time.monotonic()
         if player.proc.poll() is not None:
             state.outcome = "quit"
 
@@ -67,6 +87,7 @@ def control(player, t, m):
         while not state.outcome:
             pump()
             time.sleep(0.05)
+        save()
         if state.loaded:
             record(t, state.values.get("time-pos") or 0)
         return state.outcome
@@ -143,6 +164,7 @@ def control(player, t, m):
         state.outcome = "" if result == "continue" else result
         if state.outcome:
             break
+    save()
     if state.loaded:
         record(t, state.values.get("time-pos") or 0)
     return state.outcome
