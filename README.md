@@ -1,8 +1,85 @@
 # music-cli
 
-A keyboard-driven music player for the terminal. Search for a recording, inspect
-the available audio formats and play it with mpv.
+Find a song, choose an available audio format and press Enter. Stay in the
+terminal to listen, queue an album or export a recording.
 
-Early development. Follow the phase pull requests for progress.
-Linux and macOS are the primary targets, with Git Bash and WSL2 support planned.
-Licensing is undecided.
+**Preview for review** · [Installation](docs/installation.md) · [Commands](docs/commands.md) · [Providers](docs/providers.md) · [Roadmap](docs/roadmap.md)
+
+```console
+$ music search piano --source archive --limit 1
+01. Speck - Stars (Reprise) · Speck · [GV-275] Speck - 2014, Piano Nights #3 ·
+2014 · 1:50 · archive  archive:gv275:01.Speck-Starsreprise.mp3
+https://archive.org/details/gv275
+```
+
+Results change over time. The example comes from [Speck's Piano Nights #3](https://archive.org/details/gv275).
+
+## Try it
+
+Install [uv](https://docs.astral.sh/uv/), mpv and FFmpeg. Python 3.12 or newer
+is required. The complete review build is on the last branch of the PR stack.
+
+```sh
+git clone -b codex/phase-09-release https://github.com/sidg2hp/music-cli.git
+cd music-cli
+uv tool install .
+music doctor
+music "piano"
+```
+
+From a development checkout, use `uv run music` instead of `music`.
+The [platform guide](docs/installation.md) covers Linux, macOS, Windows Git Bash and WSL2.
+
+## Listen
+
+```sh
+music album "Piano Nights" --quality best
+music play ./recording.flac
+music video ./concert.mp4
+music resume
+```
+
+The default online search covers a subset of Creative Commons netlabel music
+on the Internet Archive. It requires no account. Mainstream releases may
+be absent. Jamendo is optional. The experimental YouTube Music catalogue
+displays links for playback on the service. See [provider details](docs/providers.md).
+
+For an offline library, set local folders and turn off Archive queries.
+Keep Jamendo and the optional catalogue disabled.
+
+```sh
+music config set search.directories '["~/Music"]'
+music config set search.archive false
+music play "song title" --source local
+```
+
+| Key | Player action |
+| --- | --- |
+| Space · m | Pause or resume · mute |
+| ← → · Shift + ← → | Seek 5 or 30 seconds |
+| ↑ ↓ | Volume |
+| n · p | Next · previous |
+| a · Tab | Add a song · manage queue |
+| r · s | Repeat mode · shuffle |
+| f · d | Favorite · choose export format |
+| v | Cycle video on the same recording when available |
+| h · Esc · q | Help · back from a single-track session · quit |
+
+## Save a recording
+
+```sh
+music download "piano" --format ask
+music download ./recording.wav --format flac --output ~/Music
+```
+
+Use downloads only when permitted by the source and the recording's license.
+The default keeps the original encoding. Converting a lossy file to FLAC
+cannot recover discarded detail. The player warns before conversion.
+
+## Development
+
+[Contributing](CONTRIBUTING.md) · [Architecture](docs/architecture.md) · [Settings](docs/configuration.md) · [Changelog](CHANGELOG.md)
+
+No software license has been selected. Third-party tools and recordings have
+their own terms. This preview has no telemetry. Online search terms and media
+requests go to the selected providers.
