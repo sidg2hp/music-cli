@@ -53,3 +53,10 @@ async def test_partial_search():
     r.add(Broken())
     r.add(Fake())
     assert (await results(r, "song"))[0].id == "fake:1"
+
+
+async def test_disabled():
+    from music_cli.discovery import results
+
+    with pytest.raises(MusicError):
+        await results(Registry(), "jamendo:1")

@@ -45,7 +45,7 @@ def root(
     no_color: Annotated[bool, typer.Option("--no-color")] = False,
     version_flag: bool = typer.Option(False, "--version", callback=show_version, is_eager=True),
 ):
-    """Search and play music. Use music "song name" for quick playback."""
+    """Search and play music. Use music "song name" for quick playback.\n\n    Use --private to skip history or --debug for diagnostic logs.\n"""
     if no_color or (
         ctx.invoked_subcommand not in {"config", "doctor"} and not settings().colors
     ):
@@ -151,7 +151,22 @@ def main():
     try:
         app(args=args)
     except Exception as exc:  # noqa: BLE001 - sanitize errors at CLI boundary
-        report(exc, debug)
+        if "--json" in args:
+            from .errors import MusicError
+
+            typer.echo(
+                js.dumps(
+                    {
+                        "error": type(exc).__name__,
+                        "message": str(exc)
+                        if isinstance(exc, MusicError)
+                        else "Check input and provider settings.",
+                    }
+                ),
+                err=True,
+            )
+        else:
+            report(exc, debug)
         raise SystemExit(1) from None
 
 

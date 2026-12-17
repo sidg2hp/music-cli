@@ -32,7 +32,7 @@ def registry():
 async def results(
     sources: Registry, query: str, kind="track", source="", limit=15
 ) -> list[Track]:
-    if query.partition(":")[0] in sources and ":" in query:
+    if ":" in query and query.partition(":")[0] in {"local", "archive", "jamendo", "ytmusic"}:
         return [await sources.source(query).get(query)]
     if query and len(query) < 240 and Path(query).expanduser().is_file() and "local" in sources:
         return [await sources["local"].get("local:" + query)]

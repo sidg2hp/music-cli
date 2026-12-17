@@ -22,6 +22,8 @@ def doctor(json: bool = False):
     else:
         for name, ok in result.items():
             notice(f"{name}: {'available' if ok else 'missing or invalid'}")
+        if not result["Jamendo client ID"]:
+            notice("Jamendo is optional. Set JAMENDO_CLIENT_ID to enable it.")
         if not result["mpv"]:
             notice("Install mpv for playback. FFmpeg provides conversion and inspection.")
     if not result["configuration"]:
