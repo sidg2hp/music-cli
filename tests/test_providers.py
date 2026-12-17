@@ -18,3 +18,23 @@ async def test_registry():
     assert await r.source("fake:1").formats(Track("fake:1", "song")) == []
     with pytest.raises(MusicError):
         r.source("unknown:x")
+
+
+async def test_permissions(monkeypatch):
+    from music_cli.jamendo import Jamendo
+
+    j = Jamendo("dummy")
+
+    async def request(*args, **kw):
+        return [
+            {
+                "audiodownload_allowed": False,
+                "audiodownload": "https://invalid/",
+                "audio": "https://example.org/" + kw["audioformat"],
+            }
+        ]
+
+    monkeypatch.setattr(j, "request", request)
+    t = Track("jamendo:1", "A")
+    assert not await j.formats(t, True)
+    assert len(await j.formats(t)) == 4
