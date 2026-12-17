@@ -84,8 +84,15 @@ def control(player, t, m):
             state.outcome = "quit"
 
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        from .worker import runtime, startup
+
+        token = startup.get()
         while not state.outcome:
             pump()
+            if token and state.loaded:
+                (runtime() / token).touch()
+                startup.set(None)
+                token = None
             time.sleep(0.05)
         save()
         if state.loaded:
