@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5 preview
+
+- Added optional Audius streaming and Subsonic song and album playback.
+- Added provider discovery via `music providers` and opt-in Python entry points.
+
 ## 0.4 preview
 
 - Added optional `music tui` with responsive queue, artwork, themes and ASCII controls.
