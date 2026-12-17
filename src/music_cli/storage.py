@@ -111,3 +111,33 @@ def resume():
 
     q = restore()
     run_queue(registry(), q.tracks, q.quality, session=q)
+
+
+def favorite(t):
+    with database() as db:
+        if db.execute("DELETE FROM favorites WHERE id=?", (t.id,)).rowcount:
+            return "Removed"
+        db.execute("INSERT INTO favorites VALUES(?,?)", (t.id, t.label()))
+        return "Saved"
+
+
+def favorites(
+    action: Annotated[str, typer.Argument()] = "list",
+    key: Annotated[str, typer.Argument()] = "",
+):
+    """List favorites, add ID or remove ID."""
+    import asyncio
+
+    from .discovery import registry
+
+    with database() as db:
+        if action == "list":
+            for r in db.execute("SELECT * FROM favorites ORDER BY label"):
+                typer.echo(f"{r['label']}   {r['id']}")
+        elif action == "remove" and key:
+            db.execute("DELETE FROM favorites WHERE id=?", (key,))
+        elif action == "add" and key:
+            t = asyncio.run(registry().source(key).get(key))
+            db.execute("INSERT OR IGNORE INTO favorites VALUES(?,?)", (t.id, t.label()))
+        else:
+            raise MusicError("Use favorites [add ID | remove ID].")

@@ -94,9 +94,14 @@ def control(player, t, m):
     keys = KeyBindings()
 
     def handle(event):
+        if event.key_sequence[0].key == "f":
+            from .storage import favorite
+
+            state.values["favorite"] = favorite(t)
         command(event.key_sequence[0].key, state, ipc.send)
 
     for key in (
+        "f",
         "v",
         "d",
         "s",
@@ -129,6 +134,7 @@ def control(player, t, m):
         q = active.get()
         return (
             render(t, m, state)
+            + state.values.get("favorite", "")
             + (f"   {q.index + 1}/{len(q.tracks)} · repeat {q.repeat}" if q else "")
             + (
                 "\n← → seek 5s · Shift 30s · ↑ ↓ volume · m mute\nv video (when available) · d export · r repeat · s shuffle · Esc back"
