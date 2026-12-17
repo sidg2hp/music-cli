@@ -9,3 +9,10 @@ def test_pause():
     assert s.status == "Paused"
     s.update({"event": "end-file", "reason": "error"})
     assert s.outcome == "error"
+
+
+def test_duration():
+    from music_cli.models import Media, Track
+    from music_cli.view import render
+
+    assert "LIVE" in render(Track("x", "X"), Media("unknown", "x"), State())
