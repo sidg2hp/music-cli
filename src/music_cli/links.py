@@ -37,6 +37,10 @@ async def spotify(provider, key):
     if not title or not artist:
         raise MusicError("Spotify track metadata unavailable. Search by artist and title.")
     rows = await provider.search(artist + " " + title, 10, "track")
+    description = meta.values.get("og:description", "").split(" · ")
+    if len(description) >= 3 and normalize(description[0]) == normalize(artist):
+        album = normalize(description[1])
+        rows = sorted(rows, key=lambda t: normalize(t.album) != album)
     for item in rows:
         if normalize(item.artist) == normalize(artist) and normalize(item.title) == normalize(
             title

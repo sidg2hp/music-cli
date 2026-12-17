@@ -14,7 +14,18 @@ class Client(Provider):
         assert query == "Led Zeppelin Stairway to Heaven - Remaster"
         return [
             Track("ytmusic:track:cover", "Stairway to Heaven (Remaster)", "Tribute"),
-            Track("ytmusic:track:studio", "Stairway to Heaven (Remaster)", "Led Zeppelin"),
+            Track(
+                "ytmusic:track:compilation",
+                "Stairway to Heaven (Remaster)",
+                "Led Zeppelin",
+                "Mothership",
+            ),
+            Track(
+                "ytmusic:track:studio",
+                "Stairway to Heaven (Remaster)",
+                "Led Zeppelin",
+                "Led Zeppelin IV",
+            ),
         ]
 
     async def get(self, key):
@@ -26,7 +37,7 @@ async def test_spotify(respx_mock, monkeypatch):
     route = respx_mock.get(url).mock(
         return_value=httpx.Response(
             200,
-            text='<meta property="og:title" content="Stairway to Heaven - Remaster"><meta name="music:musician_description" content="Led Zeppelin">',
+            text='<meta property="og:description" content="Led Zeppelin · Led Zeppelin IV · Song · 1971"><meta property="og:title" content="Stairway to Heaven - Remaster"><meta name="music:musician_description" content="Led Zeppelin">',
         )
     )
     sources = Registry(ytmusic=Client())
