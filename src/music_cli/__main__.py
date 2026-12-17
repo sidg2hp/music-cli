@@ -8,6 +8,7 @@ from typing import Annotated
 import typer
 
 from .albums import listing, release
+from .cache import cache
 from .config import config, settings
 from .discovery import registry, results
 from .doctor import doctor
@@ -15,6 +16,7 @@ from .downloads import download
 from .errors import report
 from .picker import pick
 from .playback import run_queue
+from .storage import favorites, history, private, resume
 from .ui import notice, plain
 from .video import video as video_command
 
@@ -28,6 +30,10 @@ def show_version(value: bool):
 
 
 app.command()(config)
+app.command()(cache)
+app.command()(history)
+app.command()(favorites)
+app.command()(resume)
 app.command()(doctor)
 app.command()(download)
 app.command()(video_command)
@@ -115,6 +121,9 @@ def main():
     names = {c.name or c.callback.__name__ for c in app.registered_commands if c.callback}
     if args and not args[0].startswith("-") and args[0] not in names:
         args.insert(0, "play")
+    if "--private" in args:
+        private.set(True)
+        args.remove("--private")
     debug = "--debug" in args
     if debug:
         args.remove("--debug")

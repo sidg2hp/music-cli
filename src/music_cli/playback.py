@@ -11,7 +11,10 @@ from .ui import notice
 
 
 def listen(track: Track, media: Media) -> str:
-    with Player(settings().playback.volume, track.kind == "video") as player:
+    from .queueing import active
+
+    q = active.get()
+    with Player(q.volume if q else settings().playback.volume, track.kind == "video") as player:
         player.ipc.send("loadfile", media.url, "replace", request_id=1)
         notice(track.label() + " " + track.link + "\n" + describe(media))
         return control(player, track, media)
@@ -34,14 +37,16 @@ def play_one(sources: Registry, t: Track, quality: str) -> str:
     raise MusicError("Playback failed. Try a different quality.")
 
 
-def run_queue(sources, tracks, quality, repeat="off", shuffle=False):
+def run_queue(sources, tracks, quality, repeat="off", shuffle=False, session=None):
     from .queueing import Queue, active
 
     if not tracks:
         raise MusicError("No playable tracks.")
     if repeat not in {"off", "track", "queue"}:
         raise MusicError("Choose repeat off, track or queue.")
-    q = Queue(tracks.copy(), repeat=repeat)
+    q = session or Queue(
+        tracks.copy(), repeat=repeat, volume=settings().playback.volume, quality=quality
+    )
     if shuffle:
         q.shuffle()
     token = active.set(q)
