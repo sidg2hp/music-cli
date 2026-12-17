@@ -1,8 +1,45 @@
+import sys
 from importlib.metadata import version
 
+import typer
 
-def main() -> None:
-    print(version("music-cli"))
+app = typer.Typer(no_args_is_help=False, pretty_exceptions_enable=False)
+
+
+def show_version(value: bool):
+    if value:
+        typer.echo(version("music-cli"))
+        raise typer.Exit()
+
+
+@app.callback(invoke_without_command=True)
+def root(
+    ctx: typer.Context,
+    version_flag: bool = typer.Option(False, "--version", callback=show_version, is_eager=True),
+):
+    """Search and play music. Use music "song name" for quick playback."""
+    if ctx.invoked_subcommand is None:
+        play()
+
+
+@app.command()
+def play(query: str = ""):
+    """Pick a song or local file."""
+    typer.echo("Discovery is under development.")
+
+
+@app.command()
+def search(query: str):
+    """List matching recordings."""
+    play(query)
+
+
+def main():
+    args = sys.argv[1:]
+    names = {c.name or c.callback.__name__ for c in app.registered_commands if c.callback}
+    if args and not args[0].startswith("-") and args[0] not in names:
+        args.insert(0, "play")
+    app(args=args)
 
 
 if __name__ == "__main__":
