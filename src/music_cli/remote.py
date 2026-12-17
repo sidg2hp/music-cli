@@ -17,6 +17,8 @@ from .worker import runtime
 
 class Service:
     def __init__(self):
+        self.startup: str | None = None
+        self.start_limit: float | None = None
         self.pending: queue.Queue = queue.Queue()
         self.deadline: float | None = None
         self.key = secrets.token_bytes(32)
@@ -45,6 +47,8 @@ class Service:
                     if not conn.poll(2):
                         continue
                     request = json.loads(conn.recv_bytes(2048))
+                    if not isinstance(request, dict):
+                        continue
                     reply: queue.Queue = queue.Queue()
                     self.pending.put((request, reply, time.monotonic() + 3))
                     conn.send_bytes(json.dumps(reply.get(timeout=3)).encode())
@@ -55,6 +59,11 @@ class Service:
                     return
 
     def poll(self, state, track, send):
+        if state.loaded:
+            self.start_limit = None
+        if self.start_limit is not None and time.monotonic() >= self.start_limit:
+            state.outcome = "quit"
+            return
         if self.deadline is not None and time.monotonic() >= self.deadline:
             state.outcome = "quit"
             return

@@ -60,6 +60,10 @@ def test_worker_lifecycle(tmp_path, monkeypatch):
 
     cli(str(song), "--background", "--private")
     try:
+        request("sleep", 30)
+        assert 0 < request("now")["sleep_seconds"] <= 30
+        request("sleep", 0)
+        assert request("now")["sleep_seconds"] is None
         cli("pause")
         status = json.loads(cli("now", "--json").stdout)
         assert status["title"] == "background" and status["status"] == "Paused"
@@ -93,6 +97,7 @@ def test_timer(monkeypatch):
     with pytest.raises(typer.BadParameter):
         sleep_timer("25h")
     service = object.__new__(Service)
+    service.start_limit = None
     service.deadline = 0
     state = State()
     service.poll(state, None, None)

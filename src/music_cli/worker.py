@@ -5,7 +5,6 @@ import os
 import subprocess
 import sys
 import time
-from contextvars import ContextVar
 from dataclasses import asdict
 from uuid import UUID, uuid4
 
@@ -15,8 +14,6 @@ from .errors import MusicError
 from .models import Track
 from .paths import folder
 from .storage import private
-
-startup: ContextVar[str | None] = ContextVar("startup", default=None)
 
 
 def runtime():
@@ -90,14 +87,13 @@ def main():
     tracks = [Track(**row) for row in data["tracks"]]
     token = UUID(hex=data["token"]).hex
     try:
-        with FileLock(str(runtime() / "worker.lock"), timeout=0), Service():
-            startup.set(token)
+        with FileLock(str(runtime() / "worker.lock"), timeout=0), Service() as server:
+            server.startup = token
+            server.start_limit = time.monotonic() + 35
             run_queue(registry(), tracks, data["quality"], data["repeat"], data["shuffle"])
     except Timeout:
         raise SystemExit(2) from None
 
 
 if __name__ == "__main__":
-    from .worker import main as run_worker
-
-    run_worker()
+    main()
