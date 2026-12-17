@@ -18,7 +18,7 @@ notifications = false
 limit = 15
 directories = []
 archive = true
-experimental = false
+experimental = true
 
 [download]
 directory = "~/Music/music-cli"
@@ -26,6 +26,10 @@ format = "original"
 embed_metadata = true
 embed_artwork = true
 ```
+
+Unscoped searches in new profiles include YouTube Music. Existing profiles
+with `experimental = false` keep that choice. Use `music config set search.experimental true`
+to enable the provider or `--source local` for a local-only search.
 
 Explicit options take precedence over environment overrides, saved settings
 and defaults. Supported overrides are MUSIC_VOLUME, MUSIC_QUALITY,

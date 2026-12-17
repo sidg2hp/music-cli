@@ -11,7 +11,7 @@ from .ipc import IPC
 
 
 class Player:
-    def __init__(self, volume: int, video=False, *, gapless=False):
+    def __init__(self, volume: int, video=False, *, gapless=False, user_agent=""):
         if not shutil.which("mpv"):
             raise MusicError("Install mpv to play music. See music doctor.")
         self.temp = tempfile.TemporaryDirectory(
@@ -33,6 +33,8 @@ class Player:
             f"--volume={volume}",
             "--input-ipc-server=" + self.address,
         ]
+        if user_agent:
+            args.append("--user-agent=" + user_agent)
         if gapless:
             args.append("--gapless-audio=yes")
         args.extend(desktop_args())

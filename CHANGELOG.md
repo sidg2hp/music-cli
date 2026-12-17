@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6 preview
+
+- Play public YouTube Music tracks, albums and compatible videos with mpv.
+- Accept public Spotify track links and YouTube watch links.
+- Added `--first` for top-result playback. New profiles include YouTube Music in searches.
+
 ## 0.5 preview
 
 - Added optional Audius streaming and Subsonic song and album playback.

@@ -33,10 +33,7 @@ def registry():
     if token := os.getenv("JAMENDO_CLIENT_ID"):
         sources.add(Jamendo(token))
     if cfg.experimental:
-        try:
-            sources.add(YouTube())
-        except MusicError as e:
-            notice(str(e), True)
+        sources.add(YouTube())
     if cfg.plugins:
         from .plugins import register
 
@@ -47,6 +44,10 @@ def registry():
 async def results(
     sources: Registry, query: str, kind="track", source="", limit=15
 ) -> list[Track]:
+    if query.startswith(("https://", "http://")):
+        from .links import shared
+
+        return [await shared(sources, query, kind, source)]
     prefix, sep, _ = query.partition(":")
     if sep and (prefix in sources or prefix in BUILTINS):
         if source and source != query.partition(":")[0]:
@@ -86,9 +87,13 @@ async def results(
     groups = await asyncio.gather(*(fetch(p) for p in pool))
     unique = {t.id: t for group in groups for t in group}
     q = query.casefold()
+    # Keep service relevance within music results. Alphabetical order promotes covers.
+    order = {key: index for index, key in enumerate(unique)}
     return sorted(
         unique.values(),
         key=lambda t: (
+            0 if t.id.startswith("local:") else 1 if t.id.startswith("ytmusic:") else 2,
+            order[t.id] if t.id.startswith("ytmusic:") else 0,
             t.title.casefold() != q,
             t.artist.casefold() != q,
             t.title.casefold(),

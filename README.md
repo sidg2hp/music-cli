@@ -16,7 +16,8 @@ Results change over time. The example comes from [Speck's Piano Nights #3](https
 
 ## Try it
 
-Install [uv](https://docs.astral.sh/uv/), mpv and FFmpeg. Python 3.12 or newer
+Install [uv](https://docs.astral.sh/uv/), mpv and FFmpeg.
+For YouTube Music, also install Node.js 22+ or Deno 2.3+. Python 3.12 or newer
 is required. The preview is available from the repository.
 
 ```sh
@@ -24,7 +25,8 @@ git clone https://github.com/sidg2hp/music-cli.git
 cd music-cli
 uv tool install .
 music doctor
-music "piano"
+music config set search.experimental true
+music "Led Zeppelin Stairway to Heaven" --first --quality best
 ```
 
 From a development checkout, use `uv run music` instead of `music`.
@@ -39,17 +41,18 @@ music video ./concert.mp4
 music resume
 ```
 
-The default online search covers a subset of Creative Commons netlabel music
-on the Internet Archive. It requires no account. Mainstream releases may
-be absent. Jamendo is optional. The experimental YouTube Music catalogue
-displays links for playback on the service. See [provider details](docs/providers.md).
+New profiles search YouTube Music and the Internet Archive alongside local files.
+Use `--source ytmusic` to search music releases only. Omit `--first` to pick a
+specific album version. Public playback needs no login or developer key.
+Availability varies by region and recording. See [provider details](docs/providers.md).
 
 For an offline library, set local folders and turn off Archive queries.
-Keep Jamendo and the optional catalogue disabled.
+Leave other network providers disabled.
 
 ```sh
 music config set search.directories '["~/Music"]'
 music config set search.archive false
+music config set search.experimental false
 music play "song title" --source local
 ```
 
@@ -87,7 +90,8 @@ Regular playback keeps its compact view. See [display and audio settings](docs/c
 ## Listen in the background
 
 ```sh
-music "piano" --background
+music config set search.experimental true
+music "Led Zeppelin Stairway to Heaven" --first --quality best --background
 music now
 music pause
 music unpause

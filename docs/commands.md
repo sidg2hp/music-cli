@@ -5,6 +5,7 @@ when a title matches a command name. Running `music` prompts for a query.
 
 | Task | Example |
 | --- | --- |
+| Play the first match | `music "Led Zeppelin Stairway to Heaven" --source ytmusic --first --quality best` |
 | Search | `music search piano --limit 5 --json` |
 | Find albums | `music search piano --kind album` |
 | Inspect an ID | `music info archive:gv275` |

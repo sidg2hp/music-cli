@@ -1,38 +1,43 @@
-"""Optional catalogue only. Playback stays on the service."""
+"""YouTube Music search and playback of available public recordings."""
 
 import asyncio
 
+from .errors import MusicError
 from .models import Album, Track
-from .providers import MusicError, Provider
+from .providers import Provider
 
 
 class YouTube(Provider):
     name = "ytmusic"
-    capabilities = frozenset(["track", "album", "video"])
+    capabilities = frozenset(["track", "album", "video", "play"])
 
     def __init__(self):
-        try:
-            from ytmusicapi import YTMusic
-        except ImportError:
-            raise MusicError("Install the catalogue extra to enable ytmusic.") from None
+        from ytmusicapi import YTMusic
+
         self.client = YTMusic()
 
     def parse(self, r, kind):
-        album = kind == "album"
-        key = r.get("browseId" if album else "videoId")
-        if not key:
+        is_album = kind == "album"
+        key = r.get("browseId" if is_album else "videoId")
+        if not key or r.get("isAvailable") is False:
             return None
-        artist = ", ".join(a["name"] for a in r.get("artists") or [])
-        link = "https://music.youtube.com/" + ("browse/" if album else "watch?v=") + key
-        cls = Album if album else Track
+        artist = ", ".join(a["name"] for a in r.get("artists") or [] if a.get("name"))
+        covers = r.get("thumbnails") or []
+        album = r.get("album") or ""
+        if isinstance(album, dict):
+            album = album.get("name", "")
+        link = "https://music.youtube.com/" + ("browse/" if is_album else "watch?v=") + key
+        cls = Album if is_album else Track
         return cls(
             f"ytmusic:{kind}:{key}",
             r["title"],
             artist,
-            (r.get("album") or {}).get("name", ""),
+            album,
             str(r.get("year") or ""),
             number=r.get("trackNumber") or 0,
             link=link,
+            duration=int(r.get("duration_seconds") or r.get("lengthSeconds") or 0),
+            artwork=covers[-1].get("url", "") if covers else "",
             kind=kind,
         )
 
@@ -46,12 +51,35 @@ class YouTube(Provider):
         return [t for r in rows if (t := self.parse(r, kind))][:limit]
 
     async def get(self, key):
-        _, kind, uid = key.split(":", 2)
+        _, _, spec = key.partition(":")
+        kind, _, uid = spec.partition(":")
+        if kind not in self.capabilities.intersection({"track", "album", "video"}) or not uid:
+            raise MusicError("Use a YouTube Music ID returned by music search.")
         if kind == "album":
             row = await asyncio.to_thread(self.client.get_album, uid)
             album = self.parse({**row, "browseId": uid}, kind)
-            album.tracks = [t for r in row["tracks"] if (t := self.parse(r, "track"))]
+            if not album:
+                raise MusicError("Album unavailable.")
+            for entry in row["tracks"]:
+                if t := self.parse(entry, "track"):
+                    t.album = album.title
+                    t.artist = t.artist or album.artist
+                    t.artwork = t.artwork or album.artwork
+                    t.year = t.year or album.year
+                    album.tracks.append(t)
             return album
         data = await asyncio.to_thread(self.client.get_song, uid)
-        row = data["videoDetails"]
+        row = data.get("videoDetails") or {}
+        if row.get("videoId") != uid or not row.get("title"):
+            raise MusicError("YouTube recording unavailable. Try a different release.")
         return self.parse({**row, "artists": [{"name": row.get("author", "")}]}, kind)
+
+    async def formats(self, t, download=False):
+        if download or t.kind == "album":
+            return []
+        from .streams import resolve, variants
+        from .ui import notice
+
+        notice("Resolving YouTube Music stream for " + t.label())
+        rows = await asyncio.to_thread(resolve, t.id.rsplit(":", 1)[1])
+        return variants(rows, t.kind == "video")

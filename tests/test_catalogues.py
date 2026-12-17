@@ -8,8 +8,6 @@ from music_cli.archive import BASE, Archive
 from music_cli.errors import MusicError
 from music_cli.jamendo import Jamendo
 from music_cli.metadata import cover
-from music_cli.providers import Registry
-from music_cli.video import watch
 from music_cli.youtube import YouTube
 
 
@@ -78,20 +76,33 @@ async def test_jamendo_album(respx_mock):
         await j.get("jamendo:2")
 
 
-async def test_link_only(monkeypatch, capsys):
+async def test_youtube_playback(monkeypatch):
     row = {"title": "Song", "videoId": "abc", "artists": [{"name": "Artist"}]}
     client = SimpleNamespace(
         search=lambda *a, **kw: [row, {}],
-        get_album=lambda key: {"title": "Album", "tracks": [row]},
+        get_album=lambda key: {
+            "title": "Album",
+            "year": "1971",
+            "tracks": [dict(row, album="Album"), dict(row, isAvailable=False)],
+        },
         get_song=lambda key: {"videoDetails": row},
     )
     monkeypatch.setitem(sys.modules, "ytmusicapi", SimpleNamespace(YTMusic=lambda: client))
     provider = YouTube()
     (t,) = await provider.search("song", 1, "video")
     assert (await provider.get(t.id)).link.endswith("abc")
-    assert (await provider.get("ytmusic:album:x")).tracks[0].title == "Song"
-    watch(Registry(ytmusic=provider), t, "best")
-    assert "youtube.com" in capsys.readouterr().out
+    (track,) = (await provider.get("ytmusic:album:x")).tracks
+    assert (track.title, track.album, track.year) == ("Song", "Album", "1971")
+    assert "play" in provider.capabilities and "download" not in provider.capabilities
+    row = {
+        "url": "https://example.org/media",
+        "protocol": "https",
+        "acodec": "opus",
+        "vcodec": "vp9",
+        "height": 360,
+    }
+    monkeypatch.setattr("music_cli.streams.resolve", lambda uid: [row])
+    assert (await provider.formats(t))[0].height == 360
     assert not await provider.formats(t, True)
 
 
@@ -101,3 +112,83 @@ def test_cover_rejects_text(respx_mock):
     assert cover("https://example.org/art") is None
     route.respond(content=b"\x89PNGdata")
     assert cover("https://example.org/art").mime == "image/png"
+
+
+def test_variants():
+    from music_cli.streams import variants
+
+    row = {
+        "url": "https://example.org/media",
+        "protocol": "https",
+        "acodec": "opus",
+        "vcodec": "none",
+        "abr": 130.2,
+        "http_headers": {"User-Agent": "agent"},
+    }
+    items = variants(
+        [
+            row,
+            dict(row, has_drm=True),
+            dict(row, protocol="http"),
+            dict(row, acodec="none"),
+            dict(row, vcodec="vp9"),
+        ]
+    )
+    assert len(items) == 1 and items[0].user_agent == "agent"
+    assert items[0].kbps == 130 and items[0].estimated and not items[0].lossless
+    assert "https" not in repr(items[0])
+
+
+async def test_catalogue_order(monkeypatch):
+    from music_cli.discovery import results
+    from music_cli.providers import Registry
+
+    rows = [
+        {
+            "videoId": "original",
+            "artists": [{"name": "Led Zeppelin"}],
+            "title": "Stairway to Heaven (Remaster)",
+        },
+        {"videoId": "cover", "artists": [{"name": "A Tribute"}], "title": "Stairway to Heaven"},
+    ]
+    client = SimpleNamespace(search=lambda *a, **kw: rows)
+    monkeypatch.setitem(sys.modules, "ytmusicapi", SimpleNamespace(YTMusic=lambda: client))
+    found = await results(Registry(ytmusic=YouTube()), "Stairway to Heaven")
+    assert [t.artist for t in found] == ["Led Zeppelin", "A Tribute"]
+
+
+def test_first_playback(monkeypatch):
+    from typer.testing import CliRunner
+
+    from music_cli.__main__ import app
+
+    rows = [
+        {"videoId": "one", "title": "Song", "artists": [{"name": "Artist"}]},
+        {"videoId": "two", "title": "Song", "artists": [{"name": "Tribute"}]},
+    ]
+    client = SimpleNamespace(search=lambda *args, **kw: rows)
+    monkeypatch.setitem(sys.modules, "ytmusicapi", SimpleNamespace(YTMusic=lambda: client))
+    played = []
+    monkeypatch.setattr(
+        "music_cli.__main__.run_queue", lambda sources, tracks, *args: played.extend(tracks)
+    )
+    result = CliRunner().invoke(app, ["play", "Artist Song", "--source", "ytmusic", "--first"])
+    assert result.exit_code == 0
+    assert [t.id for t in played] == ["ytmusic:track:one"]
+
+
+def test_resolver(monkeypatch):
+    import subprocess
+
+    from music_cli.streams import resolve
+
+    def fake(cmd, **kw):
+        assert "--ignore-config" in cmd and "--dump-single-json" in cmd
+        assert cmd[-1] == "https://www.youtube.com/watch?v=iXQUu5Dti4g"
+        assert kw["timeout"] and kw["capture_output"]
+        return SimpleNamespace(stdout=b'{"id":"iXQUu5Dti4g","formats":[{"acodec":"opus"}]}')
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    assert resolve("iXQUu5Dti4g")[0]["acodec"] == "opus"
+    with pytest.raises(MusicError):
+        resolve("bad/id")

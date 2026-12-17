@@ -15,6 +15,10 @@ def doctor(json: bool = False):
     try:
         result["Archive enabled"] = settings().search.archive
         result["Audius enabled"] = settings().search.audius
+        result["YouTube Music enabled"] = settings().search.experimental
+        result["JavaScript runtime (deno or node)"] = bool(
+            shutil.which("deno") or shutil.which("node")
+        )
         result["configuration"] = True
     except (ValueError, OSError):
         result["configuration"] = False

@@ -14,7 +14,11 @@ def listen(track: Track, media: Media) -> str:
     from .queueing import active
 
     q = active.get()
-    with Player(q.volume if q else settings().playback.volume, track.kind == "video") as player:
+    with Player(
+        q.volume if q else settings().playback.volume,
+        track.kind == "video",
+        user_agent=media.user_agent,
+    ) as player:
         player.ipc.send("loadfile", media.url, "replace", request_id=1)
         if track.license_url:
             notice(track.license_url)

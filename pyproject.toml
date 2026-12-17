@@ -1,13 +1,15 @@
 [project]
 name = "music-cli"
-description = "Keyboard-driven local and Creative Commons music player"
+description = "Keyboard-driven music player for local libraries and public streams"
 readme = "README.md"
-version = "0.5.0.dev0"
+version = "0.6.0.dev0"
 authors = [
     { name = "sidg2hp", email = "149054853+sidg2hp@users.noreply.github.com" }
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "ytmusicapi>=1.12.4",
+    "yt-dlp[default]>=2026.12.12",
     "filelock>=4.6.1",
     "httpx>=0.29.0",
     "mutagen>=1.48.1",
