@@ -2,6 +2,7 @@ import json
 import os
 import queue
 import socket
+import sys
 import threading
 import time
 from typing import Any
@@ -30,7 +31,7 @@ class IPC:
         self.thread.start()
 
     def chunks(self):
-        if os.name == "nt":
+        if sys.platform == "win32":
             import ctypes
             import msvcrt
 
