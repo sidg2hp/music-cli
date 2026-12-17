@@ -27,6 +27,7 @@ class Search(Strict):
     limit: int = Field(default=15, ge=1, le=100)
     directories: list[str] = []
     experimental: bool = False
+    archive: bool = True
 
 
 class Download(Strict):

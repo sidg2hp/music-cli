@@ -105,6 +105,8 @@ def export(t, m, fmt, bitrate, output, allow):
         raise MusicError("Use a bitrate such as 192k.")
     if bitrate and fmt in {"original", "flac", "alac", "wav"}:
         raise MusicError("Bitrate requires a lossy output format.")
+    if t.license_url:
+        notice(t.link + " · " + t.license_url)
     notice(f"{t.title} · {describe(m, t.duration)} → {fmt}")
     if not m.lossless and (
         fmt in {"flac", "alac", "wav"} or (bitrate and int(bitrate[:-1]) > m.kbps)

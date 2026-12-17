@@ -30,6 +30,7 @@ class Track:
     artwork: str = ""
     genre: str = ""
     kind: str = "track"
+    license_url: str = ""
 
     def label(self):
         length = f"{self.duration // 60}:{self.duration % 60:02}" if self.duration else ""

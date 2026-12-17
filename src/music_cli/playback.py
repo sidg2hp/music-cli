@@ -16,6 +16,8 @@ def listen(track: Track, media: Media) -> str:
     q = active.get()
     with Player(q.volume if q else settings().playback.volume, track.kind == "video") as player:
         player.ipc.send("loadfile", media.url, "replace", request_id=1)
+        if track.license_url:
+            notice(track.license_url)
         notice(track.label() + " " + track.link + "\n" + describe(media))
         return control(player, track, media)
 
