@@ -3,6 +3,8 @@ from importlib.metadata import version
 
 import typer
 
+from .ui import notice, plain
+
 app = typer.Typer(no_args_is_help=False, pretty_exceptions_enable=False)
 
 
@@ -15,9 +17,12 @@ def show_version(value: bool):
 @app.callback(invoke_without_command=True)
 def root(
     ctx: typer.Context,
+    no_color: bool = False,
     version_flag: bool = typer.Option(False, "--version", callback=show_version, is_eager=True),
 ):
     """Search and play music. Use music "song name" for quick playback."""
+    if no_color:
+        plain()
     if ctx.invoked_subcommand is None:
         play()
 
@@ -25,7 +30,7 @@ def root(
 @app.command()
 def play(query: str = ""):
     """Pick a song or local file."""
-    typer.echo("Discovery is under development.")
+    notice("Discovery is under development.")
 
 
 @app.command()
