@@ -4,6 +4,7 @@ from importlib.metadata import version
 import typer
 
 from .config import config
+from .errors import report
 from .ui import notice, plain
 
 app = typer.Typer(no_args_is_help=False, pretty_exceptions_enable=False)
@@ -48,7 +49,14 @@ def main():
     names = {c.name or c.callback.__name__ for c in app.registered_commands if c.callback}
     if args and not args[0].startswith("-") and args[0] not in names:
         args.insert(0, "play")
-    app(args=args)
+    debug = "--debug" in args
+    if debug:
+        args.remove("--debug")
+    try:
+        app(args=args)
+    except Exception as exc:  # noqa: BLE001 - sanitize errors at CLI boundary
+        report(exc, debug)
+        raise SystemExit(1) from None
 
 
 if __name__ == "__main__":
