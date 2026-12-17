@@ -14,4 +14,6 @@ def desktop_args():
         if not path.is_absolute() or not path.is_file() or path.suffix != ".so":
             raise MusicError("MUSIC_MPRIS_PLUGIN must point to a trusted absolute .so file.")
         return ["--script=" + str(path)]
+    if sys.platform in {"darwin", "win32"}:
+        return ["--input-media-keys=yes"]
     return []

@@ -12,3 +12,13 @@ def test_linux_plugin(monkeypatch, tmp_path):
     file.touch()
     monkeypatch.setenv("MUSIC_MPRIS_PLUGIN", str(file))
     assert desktop_args() == ["--script=" + str(file)]
+
+
+def test_apple_keys(monkeypatch):
+    from music_cli.state import State
+
+    monkeypatch.setattr("sys.platform", "darwin")
+    assert "--input-media-keys=yes" in desktop_args()
+    state = State()
+    state.update({"event": "client-message", "args": ["music-previous"]})
+    assert state.outcome == "previous"
