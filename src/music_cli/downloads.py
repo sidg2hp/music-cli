@@ -32,8 +32,30 @@ def transfer(t, m, path):
             response.raise_for_status()
             if not str(response.url).startswith("https://"):
                 raise MusicError("Insecure redirect.")
-            for chunk in response.iter_bytes(65536):
-                f.write(chunk)
+            from rich.progress import (
+                BarColumn,
+                DownloadColumn,
+                Progress,
+                TimeRemainingColumn,
+                TransferSpeedColumn,
+            )
+
+            from .ui import errors
+
+            with Progress(
+                BarColumn(),
+                DownloadColumn(),
+                TransferSpeedColumn(),
+                TimeRemainingColumn(),
+                console=errors,
+                disable=not errors.is_terminal,
+            ) as progress:
+                job = progress.add_task(
+                    "Download", total=int(response.headers.get("content-length", 0)) or None
+                )
+                for chunk in response.iter_bytes(65536):
+                    f.write(chunk)
+                    progress.advance(job, len(chunk))
         if probe(path).codec == "unknown":
             raise MusicError("Cannot verify audio. Check ffprobe and provider.")
     if not path.stat().st_size:
