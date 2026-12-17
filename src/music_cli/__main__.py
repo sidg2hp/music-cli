@@ -15,6 +15,7 @@ from .discovery import registry, results
 from .doctor import doctor
 from .downloads import download
 from .errors import report
+from .lyrics import lyrics
 from .picker import pick
 from .playback import run_queue
 from .playlists import app as playlists
@@ -36,6 +37,7 @@ app.add_typer(playlists, name="playlist")
 app.command()(artist)
 app.command()(similar)
 app.command()(radio)
+app.command()(lyrics)
 register(app)
 app.command()(config)
 app.command()(cache)
