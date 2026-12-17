@@ -4,8 +4,9 @@ from pathlib import Path
 
 import mutagen
 
+from .audio import probe
 from .errors import MusicError
-from .models import Album, Media, Track
+from .models import Album, Track
 from .providers import Provider
 
 AUDIO = {".flac", ".mp3", ".m4a", ".wav", ".opus", ".ogg", ".aac", ".aiff"}
@@ -91,4 +92,4 @@ class Local(Provider):
 
     async def formats(self, t, download=False):
         path = Path(t.id.removeprefix("local:"))
-        return [Media(path.suffix.lower()[1:], str(path))]
+        return [await asyncio.to_thread(probe, path)]
