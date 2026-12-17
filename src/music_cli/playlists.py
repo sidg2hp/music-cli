@@ -5,6 +5,7 @@ import json
 import sqlite3
 from contextlib import contextmanager
 from dataclasses import asdict
+from pathlib import Path
 
 import typer
 
@@ -143,3 +144,72 @@ def play(
     if background:
         return start(sources, tracks, quality, repeat, shuffle)
     run_queue(sources, tracks, quality or settings().playback.quality, repeat, shuffle)
+
+
+@app.command("import")
+def import_file(name: str, path: Path):
+    """Create a new playlist from local M3U8 entries. Relative paths use the file's directory."""
+    import re
+
+    from mutagen import MutagenError
+
+    from .local import read as read_file
+
+    path = path.expanduser().resolve()
+    if not path.is_file():
+        raise MusicError("Playlist file not found.")
+    items = []
+    for i, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if "://" in line or line.startswith(("//", "\\\\")) or re.match("^[a-zA-Z]{2,}:", line):
+            raise MusicError(f"Only local audio paths are supported (line {i}).")
+        try:
+            t = read_file((path.parent / line).resolve())
+        except (MusicError, OSError, MutagenError, ValueError) as exc:
+            raise MusicError(f"Missing or unreadable recording on line {i}.") from exc
+        if t.kind != "track":
+            raise MusicError(f"Expected audio on line {i}.")
+        items.append(t)
+    if not items:
+        raise MusicError("No audio entries.")
+    with catalog() as db:
+        save(db, name, items, True)
+    notice(f"Imported {len(items)} tracks into {name}")
+
+
+@app.command("export")
+def export_file(name: str, path: Path):
+    """Write a portable local M3U8 without overwriting existing files."""
+    import os
+
+    path = path.expanduser().resolve()
+    with catalog() as db:
+        tracks = read(db, name)
+    if not tracks:
+        raise MusicError("Playlist is empty.")
+    lines = ["#EXTM3U"]
+    for t in tracks:
+        if not t.id.startswith("local:"):
+            raise MusicError(
+                "Only local playlists can be exported. Online IDs are not portable files."
+            )
+        src = Path(t.id.removeprefix("local:"))
+        try:
+            entry = Path(os.path.relpath(src, path.parent)).as_posix()
+        except ValueError:
+            entry = src.as_posix()
+        if len(entry.splitlines()) != 1 or entry.strip() != entry:
+            raise MusicError("Path cannot be represented safely in M3U8.")
+        label = " ".join(t.title.splitlines())
+        lines.extend(
+            [f"#EXTINF:{t.duration},{label}", "./" + entry if entry.startswith("#") else entry]
+        )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x", encoding="utf8", newline="\n") as f:
+            f.write("\n".join(lines) + "\n")
+    except FileExistsError:
+        raise MusicError("Destination already exists.") from None
+    notice(str(path))

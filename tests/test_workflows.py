@@ -130,3 +130,26 @@ def test_saved_playlist(songs, monkeypatch):
         assert len(read(db, name)) == 2
     invoke("playlist", "delete", name, input="y\n")
     assert name not in invoke("playlist", "list")
+
+
+def test_m3u8(tmp_path, songs):
+    from music_cli.playlists import catalog, export_file, import_file, read
+
+    path = tmp_path / "mix.m3u8"
+    path.write_text("#EXTM3U\nSecond.wav\nFirst.wav\nSecond.wav\n", encoding="utf-8-sig")
+    invoke("playlist", "import", "mix", str(path))
+    out = tmp_path / "other" / "é.m3u8"
+    invoke("playlist", "export", "mix", str(out))
+    assert "../Second.wav" in out.read_text("utf8")
+    with pytest.raises(MusicError):
+        export_file("mix", out)
+    import_file("roundtrip", out)
+    with catalog() as db:
+        assert read(db, "mix") == read(db, "roundtrip")
+    for line in ("missing.wav", "https://example.org/x.mp3"):
+        path.write_text("First.wav\n" + line, "utf8")
+        with pytest.raises(MusicError):
+            import_file("partial", path)
+        with catalog() as db:
+            with pytest.raises(MusicError):
+                read(db, "partial")
