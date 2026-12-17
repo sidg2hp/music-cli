@@ -10,6 +10,7 @@ class Queue:
     index: int = 0
     repeat: str = "off"
     failures: int = 0
+    equalizer: str = ""
     position: float = 0
     volume: int = 80
     quality: str = "ask"

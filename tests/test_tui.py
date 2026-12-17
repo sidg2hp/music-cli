@@ -98,3 +98,15 @@ def test_real_spectrum(tmp_path):
     assert spectrum.line(0.2, 20).strip()
     assert len(spectrum.line(0.2, 20)) == 20
     assert spectrum.line(0.2, 20) == spectrum.line(0.2, 20)
+
+
+def test_equalizer():
+    from music_cli.equalizer import PRESETS, cycle
+
+    calls = []
+    q = Queue([])
+    s = State()
+    for name in ("bass", "voice", "bright", "flat"):
+        cycle(s, lambda *args: calls.append(args), q)
+        assert q.equalizer == s.values["eq"] == name
+        assert calls[-1] == ("af", "set", PRESETS[name])

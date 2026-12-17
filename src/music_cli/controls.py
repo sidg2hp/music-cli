@@ -22,6 +22,10 @@ def command(key, state, send):
             (-1 if key.endswith("left") else 1) * (30 if key.startswith("s-") else 5),
             "relative+exact",
         )
+    if key == "e":
+        from .equalizer import cycle
+
+        cycle(state, send, active.get())
     if key == "m":
         send("cycle", "mute")
     if key in ("up", "down"):
@@ -55,7 +59,14 @@ def control(player, t, m):
     ):
         ipc.send("observe_property", i, name)
 
+    from .config import settings
+    from .equalizer import PRESETS
+
     session = active.get()
+    preset = (session.equalizer if session else "") or settings().playback.equalizer
+    state.values["eq"] = preset
+    if preset != "flat":
+        ipc.send("af", "set", PRESETS[preset])
     start = session.position if session else 0
     last = time.monotonic()
 
@@ -110,7 +121,6 @@ def control(player, t, m):
         return state.outcome
     if full.get():
         from .art import load_cover
-        from .config import settings
 
         state.values["theme"] = theme()
         if settings().interface.artwork and state.values["theme"] != "mono":
@@ -133,6 +143,7 @@ def control(player, t, m):
         command(event.key_sequence[0].key, state, ipc.send)
 
     for key in (
+        "e",
         "x",
         "l",
         "f",
@@ -172,6 +183,7 @@ def control(player, t, m):
         return (
             render(t, m, state)
             + state.values.get("favorite", "")
+            + f"  EQ {state.values['eq']}"
             + (f"   {q.index + 1}/{len(q.tracks)} · repeat {q.repeat}" if q else "")
             + (
                 "\n← → seek 5s · Shift 30s · ↑ ↓ volume · m mute\nv video (when available) · d export · r repeat · s shuffle · Esc back"

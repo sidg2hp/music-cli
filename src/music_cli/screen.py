@@ -60,7 +60,10 @@ def frame(t, m, state, q, width, height):
     def line(text="", style=""):
         rows.append([(style, margin + clip(text, inner))])
 
-    line(f"music-cli    /    {state.status.upper()}    ·    {vol}", accent)
+    line(
+        f"music-cli    /    {state.status.upper()}    ·    {vol}    ·    EQ {v.get('eq', 'flat')}",
+        accent,
+    )
     if height >= 15:
         line()
     line(t.title, title)
@@ -95,7 +98,7 @@ def frame(t, m, state, q, width, height):
             "n / p   Next / previous  s     Shuffle",
             "a       Add a song       Tab   Edit queue",
             "f       Favorite         d     Export",
-            "x       Spectrum",
+            "x       Spectrum         e     Equalizer",
             "l       Lyrics           v     Video",
             "r       Repeat           Esc   Back",
         ):
