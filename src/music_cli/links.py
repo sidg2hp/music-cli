@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 
 from .errors import MusicError
+from .matching import normalize
 
 
 class Metadata(HTMLParser):
@@ -20,10 +21,6 @@ class Metadata(HTMLParser):
             name = props.get("name") or props.get("property")
             if name and props.get("content"):
                 self.values.setdefault(name, props["content"])
-
-
-def normalize(text):
-    return " ".join(re.findall(r"[^\W_]+", text.casefold()))
 
 
 async def spotify(provider, key):
