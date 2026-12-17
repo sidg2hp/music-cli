@@ -41,7 +41,7 @@ def command(key, state, send):
         send("cycle", "video")
     if key == "d":
         state.outcome = "download"
-    if key == "h":
+    if key in ("h", "?"):
         state.help = not state.help
     if key == "escape":
         state.outcome = "back"
@@ -123,7 +123,12 @@ def control(player, t, m):
         from .art import load_cover
 
         state.values["theme"] = theme()
-        if settings().interface.artwork and state.values["theme"] != "mono":
+        state.values["ascii"] = settings().interface.ascii
+        if (
+            not state.values["ascii"]
+            and settings().interface.artwork
+            and state.values["theme"] != "mono"
+        ):
             load_cover(t, state)
     keys = KeyBindings()
 
@@ -156,6 +161,7 @@ def control(player, t, m):
         "a",
         "c-i",
         "h",
+        "?",
         "escape",
         "up",
         "down",

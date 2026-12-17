@@ -23,6 +23,9 @@ PALETTES = {
 }
 
 
+ASCII = str.maketrans("━─▶·←→↑↓…▁▂▃▄▅▆▇█", "#->-<>^v.12345678")
+
+
 def theme():
     cfg = settings()
     return "mono" if "NO_COLOR" in os.environ or not cfg.colors else cfg.interface.theme
@@ -51,14 +54,18 @@ def frame(t, m, state, q, width, height):
     margin = "  " if width >= 40 else ""
     inner = max(1, width - 2 * len(margin))
     art = v.get("art") if width >= 64 and height >= 20 and not state.help else None
-    if v.get("theme") == "mono":
+    plain = v.get("ascii", False)
+    if plain or v.get("theme") == "mono":
         art = None
     if art:
         inner -= 23
     rows = []
 
     def line(text="", style=""):
-        rows.append([(style, margin + clip(text, inner))])
+        value = clip(text, inner)
+        if plain:
+            value = value.translate(ASCII)
+        rows.append([(style, margin + value)])
 
     line(
         f"music-cli    /    {state.status.upper()}    ·    {vol}    ·    EQ {v.get('eq', 'flat')}",

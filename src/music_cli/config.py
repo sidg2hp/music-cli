@@ -40,11 +40,13 @@ class Download(Strict):
     )
     embed_metadata: bool = True
     embed_artwork: bool = True
+    ascii: bool = False
 
 
 class Interface(Strict):
     theme: Literal["night", "ember", "paper", "mono"] = "night"
     artwork: bool = True
+    ascii: bool = False
 
 
 class Settings(Strict):

@@ -97,7 +97,9 @@ def test_real_spectrum(tmp_path):
     assert len(spectrum.windows[0]) >= 9
     assert spectrum.line(0.2, 20).strip()
     assert len(spectrum.line(0.2, 20)) == 20
-    assert spectrum.line(0.2, 20) == spectrum.line(0.2, 20)
+    spectrum.windows[0][0] = bytes(48 * 16)
+    assert not spectrum.line(0, 20).strip()
+    assert spectrum.line(0.2, 20).strip()
 
 
 def test_equalizer():
@@ -145,3 +147,39 @@ def test_continuous_playback(tmp_path, monkeypatch):
         assert [r[0] for r in db.execute("select id from play_history order by rowid")] == [
             t.id for t in tracks
         ]
+
+
+def test_ascii():
+    t = Track("local:1", "Demo", duration=120)
+    s = State({"ascii": True, "time-pos": 60})
+    text = fragment_list_to_text(frame(t, Media("flac", ""), s, Queue([t]), 80, 25))
+    assert text.isascii() and "> 01" in text and "#" in text
+
+
+def test_keyboard(monkeypatch):
+    import queue
+    import sys
+    from types import SimpleNamespace
+
+    from prompt_toolkit.application import create_app_session
+    from prompt_toolkit.input import create_pipe_input
+    from prompt_toolkit.output import DummyOutput
+
+    from music_cli.controls import control
+    from music_cli.equalizer import PRESETS
+
+    monkeypatch.setenv("NO_COLOR", "1")
+    for stream in (sys.stdin, sys.stdout):
+        monkeypatch.setattr(stream, "isatty", lambda: True)
+    calls = []
+    ipc = SimpleNamespace(events=queue.Queue(), send=lambda *args: calls.append(args))
+    player = SimpleNamespace(ipc=ipc, proc=SimpleNamespace(poll=lambda: None))
+    token = full.set(True)
+    try:
+        with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+            pipe.send_text("e?xm q")
+            assert control(player, Track("test:1", "Demo"), Media("flac", "")) == "quit"
+    finally:
+        full.reset(token)
+    assert ("af", "set", PRESETS["bass"]) in calls
+    assert ("cycle", "mute") in calls and ("cycle", "pause") in calls
