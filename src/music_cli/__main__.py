@@ -7,6 +7,7 @@ from typing import Annotated
 
 import typer
 
+from .albums import release
 from .config import config, settings
 from .discovery import registry, results
 from .doctor import doctor
@@ -77,6 +78,13 @@ def info(key: str):
     """Show the recording associated with a result ID."""
     item = asyncio.run(registry().source(key).get(key))
     typer.echo(js.dumps(asdict(item), ensure_ascii=False, indent=2))
+
+
+@app.command()
+def album(query: str):
+    """Browse a release in disc order."""
+    item = release(registry(), query)
+    notice(item.label() + " " + item.link)
 
 
 def main():
