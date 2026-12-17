@@ -3,6 +3,7 @@ import json as js
 import sys
 from dataclasses import asdict
 from importlib.metadata import version
+from typing import Annotated
 
 import typer
 
@@ -11,6 +12,7 @@ from .discovery import registry, results
 from .doctor import doctor
 from .errors import report
 from .picker import pick
+from .playback import play_one
 from .ui import notice, plain
 
 app = typer.Typer(no_args_is_help=False, pretty_exceptions_enable=False)
@@ -40,13 +42,13 @@ def root(
 
 
 @app.command()
-def play(query: str = ""):
+def play(query: Annotated[str, typer.Argument()] = "", quality: str = ""):
     """Pick a song or local file."""
     rows = asyncio.run(
         results(registry(), query or typer.prompt("Search"), limit=settings().search.limit)
     )
     t = pick("Select recording", rows, [f"{i}   {r.label()}" for i, r in enumerate(rows, 1)])
-    notice(t.label() + " " + t.link)
+    play_one(registry(), t, quality or settings().playback.quality)
 
 
 @app.command()

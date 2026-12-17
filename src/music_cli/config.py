@@ -1,7 +1,7 @@
 import os
 import tomllib
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import tomli_w
 import typer
@@ -64,7 +64,11 @@ def settings(env=True) -> Settings:
     return Settings.model_validate(data)
 
 
-def config(action: str = "show", key: str = "", value: str = ""):
+def config(
+    action: Annotated[str, typer.Argument()] = "show",
+    key: Annotated[str, typer.Argument()] = "",
+    value: Annotated[str, typer.Argument()] = "",
+):
     """Show, init, locate (path) or set a dotted preference."""
     if action == "path":
         notice(str(path()))
