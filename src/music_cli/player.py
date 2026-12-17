@@ -5,6 +5,7 @@ import tempfile
 import uuid
 from pathlib import Path
 
+from .desktop import desktop_args
 from .errors import MusicError
 from .ipc import IPC
 
@@ -32,6 +33,7 @@ class Player:
             f"--volume={volume}",
             "--input-ipc-server=" + self.address,
         ]
+        args.extend(desktop_args())
         if not video:
             args.append("--vid=no")
         if os.getenv("MUSIC_NULL_AUDIO") == "1":
