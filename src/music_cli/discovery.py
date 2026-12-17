@@ -44,6 +44,10 @@ def registry():
 async def results(
     sources: Registry, query: str, kind="track", source="", limit=15
 ) -> list[Track]:
+    if query.startswith(("https://", "http://")):
+        from .links import shared
+
+        return [await shared(sources, query, kind, source)]
     prefix, sep, _ = query.partition(":")
     if sep and (prefix in sources or prefix in BUILTINS):
         if source and source != query.partition(":")[0]:
