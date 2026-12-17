@@ -3,6 +3,7 @@ from importlib.metadata import version
 
 import typer
 
+from .config import config
 from .ui import notice, plain
 
 app = typer.Typer(no_args_is_help=False, pretty_exceptions_enable=False)
@@ -12,6 +13,9 @@ def show_version(value: bool):
     if value:
         typer.echo(version("music-cli"))
         raise typer.Exit()
+
+
+app.command()(config)
 
 
 @app.callback(invoke_without_command=True)

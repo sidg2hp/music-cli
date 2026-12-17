@@ -1,0 +1,95 @@
+import os
+import tomllib
+from pathlib import Path
+from typing import Literal
+
+import tomli_w
+import typer
+from pydantic import BaseModel, ConfigDict, Field
+
+from .paths import folder
+from .ui import notice
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Playback(Strict):
+    volume: int = Field(default=80, ge=0, le=100)
+    quality: str = Field(
+        default="ask", pattern=r"^(ask|best|lossless|high|low|medium|[1-9][0-9]*k)$"
+    )
+    resume: bool = True
+
+
+class Search(Strict):
+    limit: int = Field(default=15, ge=1, le=100)
+    directories: list[str] = []
+    experimental: bool = False
+
+
+class Download(Strict):
+    directory: str = "~/Music/music-cli"
+    format: Literal["original", "mp3", "flac", "alac", "aac", "m4a", "opus", "ogg", "wav"] = (
+        "original"
+    )
+    embed_metadata: bool = True
+    embed_artwork: bool = True
+
+
+class Settings(Strict):
+    playback: Playback = Playback()
+    search: Search = Search()
+    download: Download = Download()
+    colors: bool = True
+    save_history: bool = True
+
+
+def path() -> Path:
+    return folder("config") / "config.toml"
+
+
+def settings(env=True) -> Settings:
+    data = tomllib.loads(path().read_text("utf8")) if path().exists() else {}
+    if env:
+        for section, key in (
+            ("playback", "volume"),
+            ("playback", "quality"),
+            ("download", "directory"),
+            ("search", "limit"),
+        ):
+            if value := os.getenv(f"MUSIC_{key.upper()}"):
+                data.setdefault(section, {})[key] = value
+    return Settings.model_validate(data)
+
+
+def config(action: str = "show", key: str = "", value: str = ""):
+    """Show, init, locate (path) or set a dotted preference."""
+    if action == "path":
+        notice(str(path()))
+        return
+    if action == "show":
+        typer.echo(tomli_w.dumps(settings().model_dump()))
+        return
+    if action == "init" and not path().exists():
+        data = Settings().model_dump()
+    elif action == "set":
+        data = settings(False).model_dump()
+        parent, _, field = key.rpartition(".")
+        target = data.get(parent) if parent else data
+        if (
+            not isinstance(target, dict)
+            or isinstance(target.get(field), dict)
+            or field not in target
+        ):
+            raise typer.BadParameter("Unknown preference")
+        target[field] = (
+            tomllib.loads("x=" + value)["x"] if isinstance(target[field], list) else value
+        )
+    else:
+        raise typer.BadParameter("Use show, path, init (new file only) or set KEY VALUE")
+    encoded = tomli_w.dumps(Settings.model_validate(data).model_dump())
+    path().with_suffix(".tmp").write_text(encoded, "utf8")
+    path().with_suffix(".tmp").replace(path())
+    notice(str(path()))
