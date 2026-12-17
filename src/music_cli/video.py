@@ -1,6 +1,8 @@
 import asyncio
 
 from .discovery import registry, results
+from .errors import MusicError
+from .models import Media
 from .picker import pick
 from .ui import notice
 
@@ -15,3 +17,19 @@ def video(query: str):
         [r.label() for r in rows if r.kind == "video"],
     )
     notice(t.label() + " " + t.link)
+
+
+def resolution(options: list[Media], requested: str):
+    options = sorted(options, key=lambda m: m.height, reverse=True)
+    if not options:
+        raise MusicError("No video stream available.")
+    if requested == "best":
+        return options[0]
+    if requested == "ask":
+        return pick(
+            "Resolution", options, [f"{m.height}p" if m.height else "Original" for m in options]
+        )
+    for media in options:
+        if media.height and str(media.height) == requested.removesuffix("p"):
+            return media
+    raise MusicError("Resolution unavailable. Choose best or ask.")
