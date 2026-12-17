@@ -81,6 +81,10 @@ def play(
     query: Annotated[str, typer.Argument()] = "",
     video: bool = False,
     background: bool = False,
+    first: Annotated[
+        bool,
+        typer.Option("--first", help="Play the top match without opening the result picker."),
+    ] = False,
     source: str = "",
     shuffle: bool = False,
     repeat: str = "off",
@@ -99,7 +103,11 @@ def play(
         rows = asyncio.run(
             results(sources, query, source=source, limit=settings().search.limit)
         )
-        t = pick("Select recording", rows, [r.label() for r in rows])
+        t = (
+            rows[0]
+            if first and rows
+            else pick("Select recording", rows, [r.label() for r in rows])
+        )
         if isinstance(t, Album):
             return album(t.id, shuffle, repeat, quality, background=background)
         if background:

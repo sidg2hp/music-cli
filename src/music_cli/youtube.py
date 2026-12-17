@@ -3,7 +3,7 @@
 import asyncio
 
 from .models import Album, Track
-from .providers import MusicError, Provider
+from .providers import Provider
 
 
 class YouTube(Provider):
@@ -11,10 +11,8 @@ class YouTube(Provider):
     capabilities = frozenset(["track", "album", "video", "play"])
 
     def __init__(self):
-        try:
-            from ytmusicapi import YTMusic
-        except ImportError:
-            raise MusicError("Install the catalogue extra to enable ytmusic.") from None
+        from ytmusicapi import YTMusic
+
         self.client = YTMusic()
 
     def parse(self, r, kind):
@@ -22,7 +20,8 @@ class YouTube(Provider):
         key = r.get("browseId" if album else "videoId")
         if not key:
             return None
-        artist = ", ".join(a["name"] for a in r.get("artists") or [])
+        artist = ", ".join(a["name"] for a in r.get("artists") or [] if a.get("name"))
+        covers = r.get("thumbnails") or []
         link = "https://music.youtube.com/" + ("browse/" if album else "watch?v=") + key
         cls = Album if album else Track
         return cls(
@@ -33,6 +32,8 @@ class YouTube(Provider):
             str(r.get("year") or ""),
             number=r.get("trackNumber") or 0,
             link=link,
+            duration=int(r.get("duration_seconds") or r.get("lengthSeconds") or 0),
+            artwork=covers[-1].get("url", "") if covers else "",
             kind=kind,
         )
 

@@ -29,7 +29,7 @@ class Playback(Strict):
 class Search(Strict):
     limit: int = Field(default=15, ge=1, le=100)
     directories: list[str] = []
-    experimental: bool = False
+    experimental: bool = True
     archive: bool = True
     audius: bool = False
     subsonic: bool = False

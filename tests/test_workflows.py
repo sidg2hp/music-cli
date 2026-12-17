@@ -18,6 +18,7 @@ from music_cli.storage import favorite, record
 @pytest.fixture
 def songs(tmp_path, monkeypatch):
     config("set", "search.archive", "false")
+    config("set", "search.experimental", "false")
     config("set", "search.directories", json.dumps([str(tmp_path)]))
     for title in ("First", "Second"):
         with wave.open(str(tmp_path / (title + ".wav")), "wb") as f:

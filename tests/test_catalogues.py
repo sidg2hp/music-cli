@@ -132,3 +132,21 @@ def test_variants():
     assert len(items) == 1 and items[0].user_agent == "agent"
     assert items[0].kbps == 130 and items[0].estimated and not items[0].lossless
     assert "https" not in repr(items[0])
+
+
+async def test_catalogue_order(monkeypatch):
+    from music_cli.discovery import results
+    from music_cli.providers import Registry
+
+    rows = [
+        {
+            "videoId": "original",
+            "artists": [{"name": "Led Zeppelin"}],
+            "title": "Stairway to Heaven (Remaster)",
+        },
+        {"videoId": "cover", "artists": [{"name": "A Tribute"}], "title": "Stairway to Heaven"},
+    ]
+    client = SimpleNamespace(search=lambda *a, **kw: rows)
+    monkeypatch.setitem(sys.modules, "ytmusicapi", SimpleNamespace(YTMusic=lambda: client))
+    found = await results(Registry(ytmusic=YouTube()), "Stairway to Heaven")
+    assert [t.artist for t in found] == ["Led Zeppelin", "A Tribute"]
