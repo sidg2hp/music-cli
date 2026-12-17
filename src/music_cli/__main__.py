@@ -7,7 +7,7 @@ from typing import Annotated
 
 import typer
 
-from .albums import release
+from .albums import listing, release
 from .config import config, settings
 from .discovery import registry, results
 from .doctor import doctor
@@ -85,6 +85,7 @@ def album(query: str):
     """Browse a release in disc order."""
     item = release(registry(), query)
     notice(item.label() + " " + item.link)
+    notice(listing(item))
 
 
 def main():

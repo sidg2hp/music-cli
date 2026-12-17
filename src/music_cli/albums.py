@@ -15,3 +15,9 @@ def release(sources: Registry, query: str) -> Album:
     if not isinstance(album, Album):
         raise MusicError("Choose an album ID.")
     return album
+
+
+def listing(album: Album):
+    return "\n".join(
+        f"{t.disc}.{t.number or i:02}   {t.label()}" for i, t in enumerate(album.tracks, 1)
+    )
