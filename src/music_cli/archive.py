@@ -72,6 +72,10 @@ def release(uid: str, data: dict):
             Media(
                 CODECS[PurePosixPath(v["name"]).suffix.lower()],
                 f"{BASE}/download/{uid}/" + quote(v["name"]),
+                kbps=round(int(v["size"]) * 8 / 1000 / t.duration)
+                if t.duration and str(v.get("size")).isdigit()
+                else 0,
+                estimated=True,
             )
             for v in variants
         ]

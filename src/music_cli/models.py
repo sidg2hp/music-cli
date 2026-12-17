@@ -10,6 +10,7 @@ class Media:
     bits: int = 0
     channels: int = 0
     height: int = 0
+    estimated: bool = False
 
     @property
     def lossless(self):

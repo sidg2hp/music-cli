@@ -10,3 +10,12 @@ def test_quality():
         assert select(choices, q) == choices[i]
     with pytest.raises(MusicError):
         select(choices[1:], "lossless")
+
+
+def test_mean_rate_is_not_an_exact_rate():
+    from music_cli.audio import describe
+
+    m = Media("mp3", "url", 128, estimated=True)
+    assert "~128" in describe(m)
+    with pytest.raises(MusicError):
+        select([m], "128k")

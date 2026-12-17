@@ -60,7 +60,7 @@ def select(formats: list[Media], quality: str) -> Media:
         if known:
             return min(known, key=lambda m: abs(m.kbps - (128 if quality == "medium" else 64)))
     for m in formats:
-        if m.kbps and quality == f"{m.kbps}k":
+        if m.kbps and not m.estimated and quality == f"{m.kbps}k":
             return m
     raise MusicError("Requested quality unavailable. Try --quality best or ask.")
 
@@ -71,7 +71,7 @@ def describe(m: Media, duration: int = 0) -> str:
             None,
             [
                 m.codec.upper(),
-                f"{m.kbps} kbps" if m.kbps else "",
+                f"{'~' if m.estimated else ''}{m.kbps} kbps" if m.kbps else "",
                 f"{m.rate} Hz" if m.rate else "",
                 f"{m.bits} bit" if m.bits else "",
                 f"{m.height}p" if m.height else "",
