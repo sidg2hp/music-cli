@@ -65,6 +65,23 @@ music play "song title" --source local
 | v | Cycle video on the same recording when available |
 | h · Esc · q | Help · back from a single-track session · quit |
 
+## Listen in the background
+
+```sh
+music "piano" --background
+music now
+music pause
+music unpause
+music volume 50
+music sleep 30m
+music stop
+```
+
+Close the launching shell and use another terminal under the same user
+account. One background queue can run per profile. See the
+[control guide](docs/commands.md#background-player) for album navigation,
+private mode and desktop integrations.
+
 ## Save a recording
 
 ```sh

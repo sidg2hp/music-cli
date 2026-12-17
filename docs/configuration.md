@@ -12,6 +12,7 @@ save_history = true
 volume = 80
 quality = "ask"
 resume = true
+notifications = false
 
 [search]
 limit = 15

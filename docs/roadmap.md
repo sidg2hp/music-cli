@@ -24,7 +24,7 @@ The first ten pull requests cover the MVP. Each builds on the previous phase.
 
 ## After evaluating the MVP
 
-10. Background service, media keys, notifications and sleep timer.
+10. [Background controls, media keys, notifications and sleep timer](https://github.com/sidg2hp/music-cli/pull/13) · in review.
 11. Playlists, discovery, lyrics and optional statistics.
 12. Optional full-screen mode, artwork, visualizer and gapless playback.
 13. Provider compatibility suite, Audius, personal servers and plugins.

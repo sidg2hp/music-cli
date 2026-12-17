@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2 preview
+
+- Run an audio queue in the background and control it from another shell.
+- Schedule a sleep timer, opt into notifications and use supported media keys.
+
 ## 0.1.0 · Unreleased
 
 - Search local recordings and Creative Commons netlabel releases. Optional
