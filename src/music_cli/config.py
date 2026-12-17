@@ -40,7 +40,13 @@ class Download(Strict):
     embed_artwork: bool = True
 
 
+class Interface(Strict):
+    theme: Literal["night", "ember", "paper", "mono"] = "night"
+    artwork: bool = True
+
+
 class Settings(Strict):
+    interface: Interface = Interface()
     playback: Playback = Playback()
     search: Search = Search()
     download: Download = Download()

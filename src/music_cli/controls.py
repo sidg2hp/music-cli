@@ -9,7 +9,7 @@ from prompt_toolkit.layout.controls import FormattedTextControl
 
 from .errors import MusicError
 from .queueing import active, browse
-from .screen import BASE, frame, full
+from .screen import PALETTES, frame, full, theme
 from .state import State
 from .storage import checkpoint, record
 from .view import render
@@ -110,8 +110,11 @@ def control(player, t, m):
         return state.outcome
     if full.get():
         from .art import load_cover
+        from .config import settings
 
-        load_cover(t, state)
+        state.values["theme"] = theme()
+        if settings().interface.artwork and state.values["theme"] != "mono":
+            load_cover(t, state)
     keys = KeyBindings()
 
     def handle(event):
@@ -177,7 +180,7 @@ def control(player, t, m):
             Window(
                 FormattedTextControl(draw, show_cursor=False),
                 height=None if full.get() else 6,
-                style=BASE if full.get() else "",
+                style=PALETTES[state.values["theme"]][0] if full.get() else "",
             )
         ),
         full_screen=full.get(),

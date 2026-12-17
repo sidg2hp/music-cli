@@ -57,3 +57,14 @@ def test_real_art(tmp_path):
         pytest.skip("requires FFmpeg")
     (tmp_path / "cover.png").write_bytes(b"P6\n20 20\n255\n" + bytes([40, 50, 100]) * 400)
     assert len(artwork(Track("local:" + str(tmp_path / "demo.wav"), "Demo"))) == 10
+
+
+def test_colors(monkeypatch):
+    from music_cli.config import config
+    from music_cli.screen import theme
+
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    config("set", "interface.theme", "paper")
+    assert theme() == "paper"
+    monkeypatch.setenv("NO_COLOR", "1")
+    assert theme() == "mono"
