@@ -117,6 +117,10 @@ def album(
 
 
 def main():
+    if sys.platform == "win32":
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(encoding="utf-8")
     args = sys.argv[1:]
     names = {c.name or c.callback.__name__ for c in app.registered_commands if c.callback}
     if args and not args[0].startswith("-") and args[0] not in names:
