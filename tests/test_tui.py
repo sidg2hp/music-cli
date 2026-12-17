@@ -110,3 +110,38 @@ def test_equalizer():
         cycle(s, lambda *args: calls.append(args), q)
         assert q.equalizer == s.values["eq"] == name
         assert calls[-1] == ("af", "set", PRESETS[name])
+
+
+def test_continuous_playback(tmp_path, monkeypatch):
+    import shutil
+    import wave
+
+    from music_cli import playback
+    from music_cli.config import config
+    from music_cli.storage import database
+
+    if not shutil.which("mpv"):
+        pytest.skip("requires mpv")
+    monkeypatch.setenv("MUSIC_NULL_AUDIO", "1")
+    config("set", "playback.gapless", "true")
+    tracks = []
+    for i in range(3):
+        p = tmp_path / f"{i}.wav"
+        with wave.open(str(p), "wb") as w:
+            w.setparams((1, 2, 16000, 0, "NONE", ""))
+            w.writeframes(bytes(32000))
+        tracks.append(Track("local:" + str(p), str(i)))
+    real = playback.Player
+    players = []
+
+    def create(*args, **kwargs):
+        players.append(real(*args, **kwargs))
+        return players[-1]
+
+    monkeypatch.setattr(playback, "Player", create)
+    playback.run_queue({}, tracks, "best")
+    assert len(players) == 1 and players[0].proc.poll() is not None
+    with database() as db:
+        assert [r[0] for r in db.execute("select id from play_history order by rowid")] == [
+            t.id for t in tracks
+        ]
