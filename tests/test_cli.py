@@ -1,10 +1,5 @@
 from importlib.metadata import version
 
-
-def test_version():
-    assert version("music-cli").startswith("0.")
-
-
 from typer.testing import CliRunner
 
 from music_cli.__main__ import app
@@ -19,3 +14,7 @@ def test_doctor(monkeypatch):
     monkeypatch.setenv("JAMENDO_CLIENT_ID", "secret123")
     result = CliRunner().invoke(app, ["doctor", "--json"])
     assert result.exit_code == 0 and "secret123" not in result.stdout
+
+
+def test_version():
+    assert version("music-cli").startswith("0.")
