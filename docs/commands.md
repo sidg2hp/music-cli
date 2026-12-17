@@ -123,3 +123,28 @@ calendar month. Omit `--month` for all history and add `--json` for scripts.
 A play is a history record, including interrupted plays. Private sessions
 create no records. Clearing history resets the counts and saved session
 but preserves playlists and favorites.
+
+## Full-screen playback
+
+Run `music tui [QUERY]`, `music tui --album QUERY` or
+`music tui --playlist NAME`. All three accept `--quality`. Song searches
+also accept `--source`. Search and selection happen before the full-screen
+view opens. Redirected input or output disables the interactive display.
+
+| Key | Action |
+| --- | --- |
+| Space, m | Pause or resume, mute |
+| Left, Right | Seek five seconds when possible, or thirty with Shift |
+| Up, Down | Change volume by five points |
+| n, p, r, s | Next, previous, repeat, shuffle |
+| Tab, a | Edit the queue, add a track |
+| f, d | Favorite, export |
+| l, v | Toggle lyrics or available video |
+| e, x | Cycle equalizer, toggle local spectrum |
+| h or ?, Esc, q | Toggle help, go back, quit |
+
+At 64 columns by 20 rows or larger, FFmpeg can display a color thumbnail
+from a local cover image, embedded art or a provider image. The spectrum
+uses short windows decoded by FFmpeg from the local file at the current
+playback position. It shows the source before volume and equalizer changes.
+It does not capture system sound or open another online stream.

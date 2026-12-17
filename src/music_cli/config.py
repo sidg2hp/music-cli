@@ -22,6 +22,8 @@ class Playback(Strict):
     )
     resume: bool = True
     notifications: bool = False
+    gapless: bool = False
+    equalizer: Literal["flat", "bass", "voice", "bright"] = "flat"
 
 
 class Search(Strict):
@@ -40,7 +42,14 @@ class Download(Strict):
     embed_artwork: bool = True
 
 
+class Interface(Strict):
+    theme: Literal["night", "ember", "paper", "mono"] = "night"
+    artwork: bool = True
+    ascii: bool = False
+
+
 class Settings(Strict):
+    interface: Interface = Interface()
     playback: Playback = Playback()
     search: Search = Search()
     download: Download = Download()

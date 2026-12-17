@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4 preview
+
+- Added optional `music tui` with responsive queue, artwork, themes and ASCII controls.
+- Added a local FFmpeg spectrum, live equalizer presets and opt-in local gapless playback.
+
 ## 0.3 preview
 
 - Save ordered playlists and exchange local tracks in M3U8 format.
