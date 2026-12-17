@@ -1,6 +1,7 @@
 import json as js
 import sqlite3
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Annotated
 
 import typer
@@ -34,8 +35,11 @@ def database():
         db.close()
 
 
+private = ContextVar("private", default=False)
+
+
 def recording():
-    return settings().save_history
+    return not private.get() and settings().save_history
 
 
 def record(t, pos):

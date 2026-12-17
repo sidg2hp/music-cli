@@ -27,3 +27,15 @@ def test_resume():
     restored = restore()
     restored.shuffle()
     assert restored.index == 1 and restored.position == 15
+
+
+def test_private(tmp_path):
+    from music_cli.storage import checkpoint, private, record
+
+    token = private.set(True)
+    try:
+        record(None, 0)
+        checkpoint(None)
+        assert not list(tmp_path.rglob("*.sqlite"))
+    finally:
+        private.reset(token)
