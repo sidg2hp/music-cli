@@ -11,6 +11,7 @@ class Media:
     channels: int = 0
     height: int = 0
     estimated: bool = False
+    user_agent: str = field(default="", repr=False)
 
     @property
     def lossless(self):

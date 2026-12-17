@@ -8,6 +8,8 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "ytmusicapi>=1.12.4",
+    "yt-dlp[default]>=2026.12.12",
     "filelock>=4.6.1",
     "httpx>=0.29.0",
     "mutagen>=1.48.1",

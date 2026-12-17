@@ -8,8 +8,6 @@ from music_cli.archive import BASE, Archive
 from music_cli.errors import MusicError
 from music_cli.jamendo import Jamendo
 from music_cli.metadata import cover
-from music_cli.providers import Registry
-from music_cli.video import watch
 from music_cli.youtube import YouTube
 
 
@@ -78,7 +76,7 @@ async def test_jamendo_album(respx_mock):
         await j.get("jamendo:2")
 
 
-async def test_link_only(monkeypatch, capsys):
+async def test_youtube_playback(monkeypatch):
     row = {"title": "Song", "videoId": "abc", "artists": [{"name": "Artist"}]}
     client = SimpleNamespace(
         search=lambda *a, **kw: [row, {}],
@@ -90,8 +88,16 @@ async def test_link_only(monkeypatch, capsys):
     (t,) = await provider.search("song", 1, "video")
     assert (await provider.get(t.id)).link.endswith("abc")
     assert (await provider.get("ytmusic:album:x")).tracks[0].title == "Song"
-    watch(Registry(ytmusic=provider), t, "best")
-    assert "youtube.com" in capsys.readouterr().out
+    assert "play" in provider.capabilities and "download" not in provider.capabilities
+    row = {
+        "url": "https://example.org/media",
+        "protocol": "https",
+        "acodec": "opus",
+        "vcodec": "vp9",
+        "height": 360,
+    }
+    monkeypatch.setattr("music_cli.streams.resolve", lambda uid: [row])
+    assert (await provider.formats(t))[0].height == 360
     assert not await provider.formats(t, True)
 
 
@@ -101,3 +107,28 @@ def test_cover_rejects_text(respx_mock):
     assert cover("https://example.org/art") is None
     route.respond(content=b"\x89PNGdata")
     assert cover("https://example.org/art").mime == "image/png"
+
+
+def test_variants():
+    from music_cli.streams import variants
+
+    row = {
+        "url": "https://example.org/media",
+        "protocol": "https",
+        "acodec": "opus",
+        "vcodec": "none",
+        "abr": 130.2,
+        "http_headers": {"User-Agent": "agent"},
+    }
+    items = variants(
+        [
+            row,
+            dict(row, has_drm=True),
+            dict(row, protocol="http"),
+            dict(row, acodec="none"),
+            dict(row, vcodec="vp9"),
+        ]
+    )
+    assert len(items) == 1 and items[0].user_agent == "agent"
+    assert items[0].kbps == 130 and items[0].estimated and not items[0].lossless
+    assert "https" not in repr(items[0])

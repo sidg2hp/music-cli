@@ -1,4 +1,4 @@
-"""Optional catalogue only. Playback stays on the service."""
+"""YouTube Music search and playback of available public recordings."""
 
 import asyncio
 
@@ -8,7 +8,7 @@ from .providers import MusicError, Provider
 
 class YouTube(Provider):
     name = "ytmusic"
-    capabilities = frozenset(["track", "album", "video"])
+    capabilities = frozenset(["track", "album", "video", "play"])
 
     def __init__(self):
         try:
@@ -55,3 +55,11 @@ class YouTube(Provider):
         data = await asyncio.to_thread(self.client.get_song, uid)
         row = data["videoDetails"]
         return self.parse({**row, "artists": [{"name": row.get("author", "")}]}, kind)
+
+    async def formats(self, t, download=False):
+        if download or t.kind == "album":
+            return []
+        from .streams import resolve, variants
+
+        rows = await asyncio.to_thread(resolve, t.id.rsplit(":", 1)[1])
+        return variants(rows, t.kind == "video")
