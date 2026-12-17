@@ -31,6 +31,8 @@ def command(key, state, send):
         q.repeat = {"off": "track", "track": "queue", "queue": "off"}[q.repeat]
     if key == "s" and (q := active.get()):
         q.shuffle()
+    if key == "v" and state.values.get("video-available"):
+        send("cycle", "video")
     if key == "d":
         state.outcome = "download"
     if key == "h":
@@ -44,7 +46,7 @@ def command(key, state, send):
 
 
 def control(player, t, m):
-    state = State()
+    state = State({"video-available": t.kind == "video" or bool(m.height)})
     ipc = player.ipc
     for i, name in enumerate(
         ("time-pos", "duration", "pause", "volume", "mute", "paused-for-cache", "seekable")
@@ -71,6 +73,7 @@ def control(player, t, m):
         command(event.key_sequence[0].key, state, ipc.send)
 
     for key in (
+        "v",
         "d",
         "s",
         "r",
@@ -104,7 +107,7 @@ def control(player, t, m):
             render(t, m, state)
             + (f"   {q.index + 1}/{len(q.tracks)} · repeat {q.repeat}" if q else "")
             + (
-                "\n← → seek 5s · Shift 30s · ↑ ↓ volume · m mute\nEsc back · h close help"
+                "\n← → seek 5s · Shift 30s · ↑ ↓ volume · m mute\nv video (when available) · d export · r repeat · s shuffle · Esc back"
                 if state.help
                 else "\nSpace pause · n/p skip · a add · Tab queue · h help   q quit"
             )

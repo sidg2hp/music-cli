@@ -16,6 +16,7 @@ from .errors import report
 from .picker import pick
 from .playback import run_queue
 from .ui import notice, plain
+from .video import video as video_command
 
 app = typer.Typer(no_args_is_help=False, pretty_exceptions_enable=False)
 
@@ -29,6 +30,7 @@ def show_version(value: bool):
 app.command()(config)
 app.command()(doctor)
 app.command()(download)
+app.command()(video_command)
 
 
 @app.callback(invoke_without_command=True)
@@ -47,11 +49,14 @@ def root(
 @app.command()
 def play(
     query: Annotated[str, typer.Argument()] = "",
+    video: bool = False,
     shuffle: bool = False,
     repeat: str = "off",
     quality: str = "",
 ):
     """Pick a song or local file."""
+    if video:
+        return video_command(query or typer.prompt("Video"))
     rows = asyncio.run(
         results(registry(), query or typer.prompt("Search"), limit=settings().search.limit)
     )

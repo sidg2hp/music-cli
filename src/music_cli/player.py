@@ -31,7 +31,7 @@ class Player:
             "--input-ipc-server=" + self.address,
         ]
         if not video:
-            args.append("--no-video")
+            args.append("--vid=no")
         if os.getenv("MUSIC_NULL_AUDIO") == "1":
             args.append("--ao=null")
         self.proc = subprocess.Popen(
