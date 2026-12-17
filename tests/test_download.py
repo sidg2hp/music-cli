@@ -70,3 +70,23 @@ def test_metadata(tmp_path):
     dest = p.with_suffix(".flac")
     save(Track("local:1", "Name", "Artist"), Media("pcm_s16le", str(p)), dest, "flac")
     assert mutagen.File(dest)["title"] == ["Name"]
+
+
+def test_transfer(tmp_path, monkeypatch, respx_mock):
+    import httpx
+
+    from music_cli.downloads import Media, save
+
+    url = "https://example.org/music"
+    dest = tmp_path / "out.mp3"
+    args = Track("jamendo:1", "Title"), Media("mp3", url), dest
+    route = respx_mock.get(url)
+    route.mock(side_effect=httpx.ReadError("cancelled"))
+    with pytest.raises(httpx.ReadError):
+        save(*args)
+    assert not dest.exists() and not list(tmp_path.iterdir())
+    route.mock(side_effect=None, return_value=httpx.Response(200, content=b"invalid"))
+    monkeypatch.setattr("music_cli.audio.probe", lambda path: Media("unknown", ""))
+    with pytest.raises(MusicError):
+        save(*args)
+    assert not dest.exists()
