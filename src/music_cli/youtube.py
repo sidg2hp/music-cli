@@ -2,6 +2,7 @@
 
 import asyncio
 
+from .errors import MusicError
 from .models import Album, Track
 from .providers import Provider
 
@@ -50,10 +51,15 @@ class YouTube(Provider):
         return [t for r in rows if (t := self.parse(r, kind))][:limit]
 
     async def get(self, key):
-        _, kind, uid = key.split(":", 2)
+        _, _, spec = key.partition(":")
+        kind, _, uid = spec.partition(":")
+        if kind not in self.capabilities.intersection({"track", "album", "video"}) or not uid:
+            raise MusicError("Use a YouTube Music ID returned by music search.")
         if kind == "album":
             row = await asyncio.to_thread(self.client.get_album, uid)
             album = self.parse({**row, "browseId": uid}, kind)
+            if not album:
+                raise MusicError("Album unavailable.")
             for entry in row["tracks"]:
                 if t := self.parse(entry, "track"):
                     t.album = album.title
@@ -63,13 +69,17 @@ class YouTube(Provider):
                     album.tracks.append(t)
             return album
         data = await asyncio.to_thread(self.client.get_song, uid)
-        row = data["videoDetails"]
+        row = data.get("videoDetails") or {}
+        if row.get("videoId") != uid or not row.get("title"):
+            raise MusicError("YouTube recording unavailable. Try a different release.")
         return self.parse({**row, "artists": [{"name": row.get("author", "")}]}, kind)
 
     async def formats(self, t, download=False):
         if download or t.kind == "album":
             return []
         from .streams import resolve, variants
+        from .ui import notice
 
+        notice("Resolving YouTube Music stream for " + t.label())
         rows = await asyncio.to_thread(resolve, t.id.rsplit(":", 1)[1])
         return variants(rows, t.kind == "video")

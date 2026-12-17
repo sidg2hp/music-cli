@@ -155,3 +155,40 @@ async def test_catalogue_order(monkeypatch):
     monkeypatch.setitem(sys.modules, "ytmusicapi", SimpleNamespace(YTMusic=lambda: client))
     found = await results(Registry(ytmusic=YouTube()), "Stairway to Heaven")
     assert [t.artist for t in found] == ["Led Zeppelin", "A Tribute"]
+
+
+def test_first_playback(monkeypatch):
+    from typer.testing import CliRunner
+
+    from music_cli.__main__ import app
+
+    rows = [
+        {"videoId": "one", "title": "Song", "artists": [{"name": "Artist"}]},
+        {"videoId": "two", "title": "Song", "artists": [{"name": "Tribute"}]},
+    ]
+    client = SimpleNamespace(search=lambda *args, **kw: rows)
+    monkeypatch.setitem(sys.modules, "ytmusicapi", SimpleNamespace(YTMusic=lambda: client))
+    played = []
+    monkeypatch.setattr(
+        "music_cli.__main__.run_queue", lambda sources, tracks, *args: played.extend(tracks)
+    )
+    result = CliRunner().invoke(app, ["play", "Artist Song", "--source", "ytmusic", "--first"])
+    assert result.exit_code == 0
+    assert [t.id for t in played] == ["ytmusic:track:one"]
+
+
+def test_resolver(monkeypatch):
+    import subprocess
+
+    from music_cli.streams import resolve
+
+    def fake(cmd, **kw):
+        assert "--ignore-config" in cmd and "--dump-single-json" in cmd
+        assert cmd[-1] == "https://www.youtube.com/watch?v=iXQUu5Dti4g"
+        assert kw["timeout"] and kw["capture_output"]
+        return SimpleNamespace(stdout=b'{"id":"iXQUu5Dti4g","formats":[{"acodec":"opus"}]}')
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    assert resolve("iXQUu5Dti4g")[0]["acodec"] == "opus"
+    with pytest.raises(MusicError):
+        resolve("bad/id")
