@@ -1,0 +1,107 @@
+import json
+import sys
+import wave
+
+import pytest
+from typer.testing import CliRunner
+
+from music_cli.__main__ import app, main
+from music_cli.config import config
+from music_cli.controls import State, command
+from music_cli.errors import MusicError
+from music_cli.local import Local
+from music_cli.models import Track
+from music_cli.queueing import Queue, active, browse
+from music_cli.storage import favorite, record
+
+
+@pytest.fixture
+def songs(tmp_path, monkeypatch):
+    config("set", "search.archive", "false")
+    config("set", "search.directories", json.dumps([str(tmp_path)]))
+    for title in ("First", "Second"):
+        with wave.open(str(tmp_path / (title + ".wav")), "wb") as f:
+            f.setparams((1, 2, 8000, 0, "NONE", ""))
+            f.writeframes(bytes(16000))
+    tracks = [
+        Track("local:" + str(tmp_path / (title + ".wav")), title, "Artist", "Set", number=i)
+        for i, title in enumerate(("First", "Second"), 1)
+    ]
+    monkeypatch.setattr(Local, "scan", lambda self: iter(reversed(tracks)))
+    return tracks
+
+
+def invoke(*args, input=None):
+    result = CliRunner().invoke(app, list(args), input=input)
+    assert result.exit_code == 0, (result.output, result.exception)
+    return result.stdout
+
+
+def test_album(songs, tmp_path, monkeypatch):
+    out = invoke("album", "Set", "--list-only")
+    assert out.index("First") < out.index("Second")
+    played = []
+    monkeypatch.setattr(
+        "music_cli.playback.listen", lambda t, m: played.append(t.title) or "finished"
+    )
+    invoke("album", "Set", "--quality", "best")
+    assert played == ["First", "Second"]
+    output = tmp_path / "exports"
+    for _ in range(2):
+        invoke("download", "Set", "--album", "--output", str(output), input="y\n")
+    assert len(list(output.rglob("*.wav"))) == 2
+    invoke("download", songs[0].id, "--output", str(tmp_path / "single"))
+    assert len(list((tmp_path / "single").rglob("*.wav"))) == 1
+
+
+def test_favorites_history(songs):
+    t = songs[0]
+    assert favorite(t) == "Saved" and favorite(t) == "Removed"
+    invoke("favorites", "add", t.id)
+    assert "First" in invoke("favorites")
+    invoke("favorites", "remove", t.id)
+    assert not invoke("favorites")
+    record(t, 10)
+    assert json.loads(invoke("history", "--json"))[0]["position"] == 10
+    invoke("history", "clear", input="y\n")
+    assert not json.loads(invoke("history", "--json"))
+    assert "First" in invoke("search", "First")
+    assert json.loads(invoke("info", t.id))["title"] == "First"
+    assert "mpv" in invoke("doctor")
+
+
+def test_queue_edit(songs, monkeypatch):
+    q = Queue(songs.copy())
+    choices = iter([1, "jump", 0, "remove", songs[0], 0, "clear"])
+    monkeypatch.setattr("music_cli.picker.pick", lambda *a: next(choices))
+    monkeypatch.setattr("typer.prompt", lambda *a: "First")
+    assert browse(q, "queue") == "jump"
+    assert q.advance("jump") and q.index == 1
+    browse(q, "queue")
+    assert q.tracks == [songs[1]]
+    browse(q, "add")
+    assert len(q.tracks) == 2
+    browse(q, "queue")
+    assert q.tracks == [songs[1]]
+    token = active.set(q)
+    try:
+        state = State({"volume": 100})
+        calls = []
+        for key in ["up", "r", "s", "n", "d", "h", "escape"]:
+            command(key, state, lambda *c: calls.append(c))
+        assert q.repeat == "track" and q.original and state.help
+        assert state.outcome == "back" and calls[0][-1] == 100
+    finally:
+        active.reset(token)
+
+
+def test_errors(songs, monkeypatch, capsys):
+    from music_cli.playback import run_queue
+
+    for args in [([], "off"), (songs, "invalid")]:
+        with pytest.raises(MusicError):
+            run_queue({}, args[0], "best", args[1])
+    monkeypatch.setattr(sys, "argv", ["music", "search", "x", "--source", "missing", "--json"])
+    with pytest.raises(SystemExit):
+        main()
+    assert json.loads(capsys.readouterr().err)["error"] == "MusicError"
