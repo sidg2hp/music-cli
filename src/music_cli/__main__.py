@@ -16,6 +16,7 @@ from .errors import report
 from .picker import pick
 from .playback import run_queue
 from .ui import notice, plain
+from .video import video
 
 app = typer.Typer(no_args_is_help=False, pretty_exceptions_enable=False)
 
@@ -29,6 +30,7 @@ def show_version(value: bool):
 app.command()(config)
 app.command()(doctor)
 app.command()(download)
+app.command()(video)
 
 
 @app.callback(invoke_without_command=True)
