@@ -1,0 +1,15 @@
+[project]
+name = "music-cli"
+version = "0.0.1"
+authors = [
+    { name = "sidg2hp", email = "149054853+sidg2hp@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project.scripts]
+music = 'music_cli.__main__:main'
