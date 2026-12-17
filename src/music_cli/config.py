@@ -21,6 +21,7 @@ class Playback(Strict):
         default="ask", pattern=r"^(ask|best|lossless|high|low|medium|[1-9][0-9]*k)$"
     )
     resume: bool = True
+    notifications: bool = False
 
 
 class Search(Strict):

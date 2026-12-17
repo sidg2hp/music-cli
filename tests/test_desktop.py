@@ -22,3 +22,25 @@ def test_apple_keys(monkeypatch):
     state = State()
     state.update({"event": "client-message", "args": ["music-previous"]})
     assert state.outcome == "previous"
+
+
+def test_notification_privacy(monkeypatch):
+    from music_cli.config import config
+    from music_cli.desktop import announce
+    from music_cli.models import Track
+    from music_cli.storage import private
+
+    config("set", "playback.notifications", "true")
+    calls = []
+    monkeypatch.setattr("sys.platform", "linux")
+    monkeypatch.setattr("shutil.which", lambda name: name)
+    monkeypatch.setattr("subprocess.Popen", lambda args, **kw: calls.append(args))
+    t = Track("t", "name")
+    token = private.set(True)
+    try:
+        announce(t)
+    finally:
+        private.reset(token)
+    assert not calls
+    announce(t)
+    assert calls == [["notify-send", "--", "music-cli", "name"]]

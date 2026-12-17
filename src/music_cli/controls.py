@@ -75,7 +75,12 @@ def control(player, t, m):
         nonlocal last, start
         while not state.outcome:
             try:
-                state.update(ipc.events.get_nowait())
+                event = ipc.events.get_nowait()
+                state.update(event)
+                if event.get("event") == "file-loaded":
+                    from .desktop import announce
+
+                    announce(t)
             except queue.Empty:
                 break
         if server and not state.outcome:
