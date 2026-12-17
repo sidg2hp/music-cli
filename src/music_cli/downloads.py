@@ -62,7 +62,7 @@ def transfer(t, m, path):
         raise MusicError("Empty audio file.")
 
 
-def save(t, m, dest):
+def save(t, m, dest, fmt="original", bitrate=""):
     import os
     import tempfile
     from pathlib import Path
@@ -73,6 +73,9 @@ def save(t, m, dest):
     with tempfile.TemporaryDirectory(dir=dest.parent) as work:
         raw = Path(work) / "source.part"
         transfer(t, m, raw)
+        from .convert import convert
+
+        raw = convert(raw, fmt, bitrate)
         try:
             os.link(raw, dest)
         except FileExistsError:

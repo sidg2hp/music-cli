@@ -28,3 +28,18 @@ def test_names(tmp_path):
     path = target(tmp_path, t, "mp3")
     assert path.is_relative_to(tmp_path) and safe("NUL") == "_NUL"
     assert "/" not in safe(t.title)
+
+
+def test_encode(tmp_path):
+    import shutil
+    import wave
+
+    from music_cli.convert import convert, probe
+
+    if not all(shutil.which(x) for x in ("ffmpeg", "ffprobe")):
+        pytest.skip("requires FFmpeg")
+    src = tmp_path / "tone.wav"
+    with wave.open(str(src), "wb") as w:
+        w.setparams((1, 2, 44100, 0, "NONE", ""))
+        w.writeframes(bytes(88200))
+    assert probe(convert(src, "flac", "")).codec == "flac"
