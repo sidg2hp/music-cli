@@ -1,11 +1,16 @@
+import asyncio
+import json as js
 import sys
+from dataclasses import asdict
 from importlib.metadata import version
 
 import typer
 
-from .config import config
+from .config import config, settings
+from .discovery import registry, results
 from .doctor import doctor
 from .errors import report
+from .picker import pick
 from .ui import notice, plain
 
 app = typer.Typer(no_args_is_help=False, pretty_exceptions_enable=False)
@@ -37,13 +42,39 @@ def root(
 @app.command()
 def play(query: str = ""):
     """Pick a song or local file."""
-    notice("Discovery is under development.")
+    rows = asyncio.run(
+        results(registry(), query or typer.prompt("Search"), limit=settings().search.limit)
+    )
+    t = pick("Select recording", rows, [f"{i}   {r.label()}" for i, r in enumerate(rows, 1)])
+    notice(t.label() + " " + t.link)
 
 
 @app.command()
-def search(query: str):
+def search(
+    query: str,
+    source: str = "",
+    limit: int = typer.Option(0, min=0, max=100),
+    json: bool = False,
+    kind: str = "track",
+):
     """List matching recordings."""
-    play(query)
+    rows = asyncio.run(
+        results(registry(), query, kind, source, limit or settings().search.limit)
+    )
+    if json:
+        typer.echo(js.dumps([asdict(t) for t in rows], ensure_ascii=False))
+    elif not rows:
+        notice("No results. Configure search.directories or JAMENDO_CLIENT_ID.")
+    else:
+        for t in rows:
+            notice(t.label() + "  " + t.id + " " + t.link)
+
+
+@app.command()
+def info(key: str):
+    """Show the recording associated with a result ID."""
+    item = asyncio.run(registry().source(key).get(key))
+    typer.echo(js.dumps(asdict(item), ensure_ascii=False, indent=2))
 
 
 def main():

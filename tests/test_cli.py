@@ -18,3 +18,8 @@ def test_doctor(monkeypatch):
 
 def test_version():
     assert version("music-cli").startswith("0.")
+
+
+def test_search_empty():
+    r = CliRunner().invoke(app, ["search", "missing", "--json"])
+    assert r.exit_code == 0 and r.stdout.strip() == "[]"
