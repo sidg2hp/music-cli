@@ -10,10 +10,10 @@ from .ui import notice
 
 def doctor(json: bool = False):
     """Inspect media dependencies and settings without exposing secrets."""
-    result = {name: bool(shutil.which(name)) for name in ("mpv", "ffmpeg", "ffprobe", "yt-dlp")}
+    result = {name: bool(shutil.which(name)) for name in ("mpv", "ffmpeg", "ffprobe")}
     result["Jamendo client ID"] = bool(os.getenv("JAMENDO_CLIENT_ID"))
     try:
-        settings()
+        result["Archive enabled"] = settings().search.archive
         result["configuration"] = True
     except (ValueError, OSError):
         result["configuration"] = False
