@@ -81,3 +81,72 @@ def save(t, m, dest, fmt="original", bitrate=""):
         except FileExistsError:
             return "skipped"
     return "saved"
+
+
+def export(t, m, fmt, bitrate, output, allow):
+    import re
+    import sys
+    from pathlib import Path
+
+    import typer
+
+    from .audio import describe
+    from .convert import ENCODERS
+    from .filenames import target
+    from .ui import notice
+
+    if fmt != "original" and fmt not in ENCODERS:
+        raise MusicError("Choose original, " + ", ".join(ENCODERS))
+    if bitrate and not re.fullmatch("[1-9][0-9]*k", bitrate):
+        raise MusicError("Use a bitrate such as 192k.")
+    if bitrate and fmt in {"original", "flac", "alac", "wav"}:
+        raise MusicError("Bitrate requires a lossy output format.")
+    notice(f"{t.title} · {describe(m, t.duration)} → {fmt}")
+    if not m.lossless and (
+        fmt in {"flac", "alac", "wav"} or (bitrate and int(bitrate[:-1]) > m.kbps)
+    ):
+        notice("Lossy or unknown source. Conversion cannot restore discarded audio.", True)
+        if not allow and (
+            not sys.stdin.isatty() or not typer.confirm("Convert anyway?", default=False)
+        ):
+            raise MusicError("Use --allow-lossy-conversion to confirm.")
+    ext = (
+        Path(m.url).suffix[1:]
+        if t.id.startswith("local:")
+        else {"vorbis": "ogg"}.get(m.codec, m.codec)
+    )
+    if fmt != "original":
+        ext = "m4a" if fmt in {"aac", "alac"} else fmt
+    dest = target(output, t, ext)
+    status = save(t, m, dest, fmt, bitrate)
+    notice(f"{status}: {dest}")
+    return status
+
+
+def download(
+    query: str,
+    format: str = "",
+    bitrate: str = "",
+    quality: str = "",
+    output: str = "",
+    allow_lossy_conversion: bool = False,
+):
+    """Export eligible audio. Formats: original, flac, mp3, wav, aac, alac, m4a, opus, ogg."""
+    from .audio import choose
+    from .config import settings
+    from .discovery import registry, results
+    from .picker import pick
+
+    cfg = settings()
+    sources = registry()
+    rows = asyncio.run(results(sources, query))
+    t = pick("Download", rows, [r.label() for r in rows])
+    m = choose(options(sources, t), quality or cfg.playback.quality, t.duration)
+    export(
+        t,
+        m,
+        format or cfg.download.format,
+        bitrate,
+        output or cfg.download.directory,
+        allow_lossy_conversion,
+    )

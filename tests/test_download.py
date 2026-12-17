@@ -43,3 +43,11 @@ def test_encode(tmp_path):
         w.setparams((1, 2, 44100, 0, "NONE", ""))
         w.writeframes(bytes(88200))
     assert probe(convert(src, "flac", "")).codec == "flac"
+
+
+def test_warning(tmp_path, monkeypatch):
+    from music_cli.downloads import Media, export
+
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
+    with pytest.raises(MusicError, match="allow-lossy"):
+        export(Track("local:1", "title"), Media("mp3", "x", 128), "flac", "", tmp_path, False)
