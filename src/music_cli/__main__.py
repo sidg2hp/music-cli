@@ -4,6 +4,7 @@ from importlib.metadata import version
 import typer
 
 from .config import config
+from .doctor import doctor
 from .errors import report
 from .ui import notice, plain
 
@@ -17,6 +18,7 @@ def show_version(value: bool):
 
 
 app.command()(config)
+app.command()(doctor)
 
 
 @app.callback(invoke_without_command=True)
