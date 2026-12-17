@@ -17,10 +17,10 @@ Results change over time. The example comes from [Speck's Piano Nights #3](https
 ## Try it
 
 Install [uv](https://docs.astral.sh/uv/), mpv and FFmpeg. Python 3.12 or newer
-is required. The complete review build is on the last branch of the PR stack.
+is required. The preview is available from the repository.
 
 ```sh
-git clone -b codex/phase-09-release https://github.com/sidg2hp/music-cli.git
+git clone https://github.com/sidg2hp/music-cli.git
 cd music-cli
 uv tool install .
 music doctor

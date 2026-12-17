@@ -1,8 +1,6 @@
 # Roadmap
 
-The first ten drafts form a stack. Review from the bottom up, starting with
-the foundation. Preserve individual commits. Retarget each dependent PR after
-its parent merges.
+The first ten pull requests cover the MVP. Each builds on the previous phase.
 
 | Phase | Review | Main work |
 | --- | --- | --- |
