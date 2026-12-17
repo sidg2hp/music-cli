@@ -65,6 +65,18 @@ music play "song title" --source local
 | v | Cycle video on the same recording when available |
 | h · Esc · q | Help · back from a single-track session · quit |
 
+## Open the full-screen player
+
+```sh
+music tui "piano"
+music tui --album "Piano Nights" --quality best
+music tui --playlist "My mix"
+```
+
+Press Space to pause, Tab to edit the queue, **e** to cycle equalizers,
+**x** for a local spectrum or **?** for help. Press **q** to quit.
+Regular playback keeps its compact view. See [display and audio settings](docs/configuration.md).
+
 ## Listen in the background
 
 ```sh
