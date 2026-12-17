@@ -1,6 +1,11 @@
+import json as js
 import sqlite3
 from contextlib import contextmanager
+from typing import Annotated
 
+import typer
+
+from .config import settings
 from .errors import MusicError
 from .paths import folder
 
@@ -27,3 +32,43 @@ def database():
             yield db
     finally:
         db.close()
+
+
+def recording():
+    return settings().save_history
+
+
+def record(t, pos):
+    if recording():
+        with database() as db:
+            db.execute(
+                "INSERT INTO play_history (id,label,position) VALUES(?,?,?)",
+                (t.id, t.label(), pos),
+            )
+
+
+def history(
+    action: Annotated[str, typer.Argument()] = "list",
+    limit: int = typer.Option(20, min=1, max=500),
+    json: bool = False,
+):
+    """Browse recent plays or clear listening records."""
+    with database() as db:
+        if action == "clear":
+            if typer.confirm("Delete history and saved session?"):
+                db.execute("DELETE FROM play_history")
+                db.execute("DELETE FROM sessions")
+            return
+        if action != "list":
+            raise MusicError("Use history or history clear.")
+        rows = [
+            dict(r)
+            for r in db.execute(
+                "SELECT * FROM play_history ORDER BY rowid DESC LIMIT ?", (limit,)
+            )
+        ]
+        typer.echo(
+            js.dumps(rows)
+            if json
+            else "\n".join(f"{r['played']}   {r['label']}   {r['id']}" for r in rows)
+        )

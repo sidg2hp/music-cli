@@ -10,6 +10,7 @@ from prompt_toolkit.layout.controls import FormattedTextControl
 from .errors import MusicError
 from .queueing import active, browse
 from .state import State
+from .storage import record
 from .view import render
 
 
@@ -66,6 +67,8 @@ def control(player, t, m):
         while not state.outcome:
             pump()
             time.sleep(0.05)
+        if state.loaded:
+            record(t, state.values.get("time-pos") or 0)
         return state.outcome
     keys = KeyBindings()
 
@@ -140,4 +143,6 @@ def control(player, t, m):
         state.outcome = "" if result == "continue" else result
         if state.outcome:
             break
+    if state.loaded:
+        record(t, state.values.get("time-pos") or 0)
     return state.outcome
