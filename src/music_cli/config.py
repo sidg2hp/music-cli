@@ -31,6 +31,9 @@ class Search(Strict):
     directories: list[str] = []
     experimental: bool = False
     archive: bool = True
+    audius: bool = False
+    subsonic: bool = False
+    plugins: list[Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{1,31}$")]] = []
 
 
 class Download(Strict):

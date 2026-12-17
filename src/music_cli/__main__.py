@@ -27,6 +27,17 @@ from .video import video as video_command
 app = typer.Typer(no_args_is_help=False, pretty_exceptions_enable=False)
 
 
+@app.command()
+def providers(json: bool = False):
+    """List enabled providers and their supported operations."""
+    data = {name: sorted(p.capabilities) for name, p in registry().items()}
+    if json:
+        typer.echo(js.dumps(data))
+    else:
+        for name, capabilities in data.items():
+            notice(f"{name:16} " + ", ".join(capabilities))
+
+
 def show_version(value: bool):
     if value:
         typer.echo(version("music-cli"))

@@ -11,6 +11,7 @@ permissions:
 jobs:
   check:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ['3.12', '3.14']
@@ -22,7 +23,24 @@ jobs:
           python-version: ${{ matrix.python }}
       - name: Install Linux media tools
         if: runner.os == 'Linux' && matrix.python == '3.12'
-        run: sudo apt-get update && sudo apt-get install -y mpv ffmpeg
+        shell: bash
+        run: |
+          # Only use Ubuntu's archive for these packages. Leave runner sources intact.
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          if [[ ! -s "$sources" ]]; then
+            echo "::error::Expected Ubuntu archive sources at $sources"
+            exit 1
+          fi
+          options=(
+            -o "Dir::Etc::sourcelist=$sources"
+            -o "Dir::Etc::sourceparts=-"
+            -o "Acquire::Retries=3"
+          )
+          sudo apt-get "${options[@]}" --error-on=any update
+          sudo apt-get "${options[@]}" install -y mpv ffmpeg
+          command -v mpv
+          command -v ffmpeg
+          command -v ffprobe
       - name: Install macOS media tools
         if: runner.os == 'macOS' && matrix.python == '3.12'
         run: brew install mpv ffmpeg

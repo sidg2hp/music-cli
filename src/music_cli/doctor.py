@@ -14,6 +14,7 @@ def doctor(json: bool = False):
     result["Jamendo client ID"] = bool(os.getenv("JAMENDO_CLIENT_ID"))
     try:
         result["Archive enabled"] = settings().search.archive
+        result["Audius enabled"] = settings().search.audius
         result["configuration"] = True
     except (ValueError, OSError):
         result["configuration"] = False

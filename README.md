@@ -65,6 +65,13 @@ music play "song title" --source local
 | v | Cycle video on the same recording when available |
 | h · Esc · q | Help · back from a single-track session · quit |
 
+## Choose a music source
+
+Run `music providers` to see enabled sources and their capabilities.
+For public Audius tracks, run `music config set search.audius true` and
+then `music play piano --source audius`. The [provider guide](docs/providers.md)
+also covers personal Subsonic libraries and opt-in Python plugins.
+
 ## Open the full-screen player
 
 ```sh
