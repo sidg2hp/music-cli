@@ -118,6 +118,10 @@ def control(player, t, m):
     keys = KeyBindings()
 
     def handle(event):
+        if event.key_sequence[0].key == "x" and full.get():
+            from .spectrum import toggle
+
+            toggle(t, state)
         if event.key_sequence[0].key == "l":
             from .lyrics import toggle
 
@@ -129,6 +133,7 @@ def control(player, t, m):
         command(event.key_sequence[0].key, state, ipc.send)
 
     for key in (
+        "x",
         "l",
         "f",
         "v",
@@ -186,7 +191,7 @@ def control(player, t, m):
         full_screen=full.get(),
         key_bindings=keys,
         before_render=refresh,
-        refresh_interval=0.2,
+        refresh_interval=0.1 if full.get() else 0.2,
     )
     while True:
         app.run()

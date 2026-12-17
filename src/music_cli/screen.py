@@ -73,13 +73,14 @@ def frame(t, m, state, q, width, height):
     length = max(1, inner - len(clock(pos)) - len(total) - 4)
     filled = max(0, min(length, int(length * pos / duration))) if duration else 0
     line(f"{clock(pos)}  " + ("━" * filled + "─" * (length - filled)) + f"  {total}", accent)
+    spectrum = v.get("spectrum")
+    if spectrum and height >= 12:
+        line(spectrum if isinstance(spectrum, str) else spectrum.line(pos, inner), accent)
     lyrics = v.get("lyrics")
     if lyrics:
         line(lyrics if isinstance(lyrics, str) else lyrics.current(pos), title)
     if v.get("favorite"):
         line(v["favorite"], accent)
-    if v.get("theme") == "mono":
-        art = None
     if art:
         while len(rows) < len(art) + 2:
             line()
@@ -94,6 +95,7 @@ def frame(t, m, state, q, width, height):
             "n / p   Next / previous  s     Shuffle",
             "a       Add a song       Tab   Edit queue",
             "f       Favorite         d     Export",
+            "x       Spectrum",
             "l       Lyrics           v     Video",
             "r       Repeat           Esc   Back",
         ):
@@ -113,7 +115,7 @@ def frame(t, m, state, q, width, height):
                 + f"{i + 1:02}   {item.title}    {item.artist}",
                 title if i == q.index else dim,
             )
-    footer = "q quit · h help · Space play/pause · Tab queue · l lyrics · f favorite"
+    footer = "q quit · h help · Space play/pause · Tab queue · x spectrum · l lyrics"
     rows = rows[: max(0, height - 1)]
     while len(rows) < height - 1:
         line()

@@ -68,3 +68,33 @@ def test_colors(monkeypatch):
     assert theme() == "paper"
     monkeypatch.setenv("NO_COLOR", "1")
     assert theme() == "mono"
+
+
+def test_real_spectrum(tmp_path):
+    import shutil
+    import subprocess
+
+    from music_cli.spectrum import Spectrum
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("requires FFmpeg")
+    path = tmp_path / "tone.wav"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=1",
+            str(path),
+        ],
+        check=True,
+    )
+    spectrum = Spectrum(path)
+    spectrum.load(0)
+    assert len(spectrum.windows[0]) >= 9
+    assert spectrum.line(0.2, 20).strip()
+    assert len(spectrum.line(0.2, 20)) == 20
+    assert spectrum.line(0.2, 20) == spectrum.line(0.2, 20)
