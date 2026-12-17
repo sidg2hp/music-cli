@@ -11,3 +11,48 @@ def options(sources: Registry, t: Track) -> list[Media]:
     if not formats:
         raise MusicError("Download unavailable: " + (t.link or t.title))
     return formats
+
+
+def transfer(t, m, path):
+    import shutil
+
+    import httpx
+
+    from .audio import probe
+
+    if t.id.startswith("local:"):
+        shutil.copyfile(m.url, path)
+    else:
+        if not m.url.startswith("https://"):
+            raise MusicError("Expected an HTTPS download.")
+        with (
+            httpx.stream("GET", m.url, follow_redirects=True, timeout=30) as response,
+            path.open("wb") as f,
+        ):
+            response.raise_for_status()
+            if not str(response.url).startswith("https://"):
+                raise MusicError("Insecure redirect.")
+            for chunk in response.iter_bytes(65536):
+                f.write(chunk)
+        if probe(path).codec == "unknown":
+            raise MusicError("Cannot verify audio. Check ffprobe and provider.")
+    if not path.stat().st_size:
+        raise MusicError("Empty audio file.")
+
+
+def save(t, m, dest):
+    import os
+    import tempfile
+    from pathlib import Path
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if dest.exists():
+        return "skipped"
+    with tempfile.TemporaryDirectory(dir=dest.parent) as work:
+        raw = Path(work) / "source.part"
+        transfer(t, m, raw)
+        try:
+            os.link(raw, dest)
+        except FileExistsError:
+            return "skipped"
+    return "saved"
