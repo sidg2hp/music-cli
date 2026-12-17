@@ -74,6 +74,21 @@ async def test_source_filter_precedes_id_and_path(tmp_path):
         await results(sources, str(song), source="archive")
 
 
+async def test_malformed_metadata_does_not_break_search():
+    from music_cli.discovery import results
+
+    class Partial(Fake):
+        async def search(self, *args):
+            return [
+                Track("fake:1", "Broken", artist=42),
+                Track("fake:2", "Demo"),
+                Track("fake:3", ["Malformed"]),
+            ]
+
+    sources = Registry(fake=Partial())
+    assert await results(sources, "Demo") == [Track("fake:2", "Demo")]
+
+
 async def test_provider_contract():
     from music_cli.discovery import results
 

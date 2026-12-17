@@ -72,9 +72,12 @@ async def results(
                 t
                 for t in rows
                 if isinstance(t, Track)
+                and isinstance(t.id, str)
                 and t.id.startswith(p.name + ":")
                 and t.id != p.name + ":"
-                and t.title
+                and isinstance(t.title, str)
+                and t.title.strip()
+                and isinstance(t.artist, str)
             ][:limit]
         except Exception:  # noqa: BLE001 - isolate optional providers
             notice(f"{p.name} unavailable", True)
