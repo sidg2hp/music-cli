@@ -126,6 +126,14 @@ def control(player, t, m):
         if state.loaded:
             record(t, state.values.get("time-pos") or 0)
         return state.outcome
+    if settings().playback.auto_lyrics and t.id.startswith(
+        ("ytmusic:", "audius:", "jamendo:", "archive:")
+    ):
+        from .lyrics import toggle as show_lyrics
+        from .storage import private
+
+        if not private.get():
+            show_lyrics(t, state)
     if full.get():
         from .art import load_cover
 

@@ -24,6 +24,7 @@ class Playback(Strict):
     notifications: bool = False
     gapless: bool = False
     preload: bool = True
+    auto_lyrics: bool = False
     transport: Literal["auto", "pipe"] = "auto"
     equalizer: Literal["flat", "bass", "voice", "bright"] = "flat"
 
