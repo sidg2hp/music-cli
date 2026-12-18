@@ -104,3 +104,78 @@ def test_audio_fallback(monkeypatch):
     monkeypatch.setattr(playback, "listen", play)
     playback.play_one(Registry(ytmusic=Youtube()), Track("ytmusic:track:x", "Demo"), "best")
     assert calls == [("opus", False), ("aac", False), ("opus", True)]
+
+
+def test_rejected_url_recovers_via_pipe(tmp_path, monkeypatch, capsys):
+    import shutil
+    import sys
+    import threading
+    import wave
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    import pytest
+
+    from music_cli import playback, streams
+    from music_cli.models import Media
+    from music_cli.providers import Provider, Registry
+    from music_cli.storage import database
+
+    if not shutil.which("mpv"):
+        pytest.skip("requires mpv")
+    monkeypatch.setenv("MUSIC_NULL_AUDIO", "1")
+    path = tmp_path / "test.wav"
+    with wave.open(str(path), "wb") as f:
+        f.setparams((1, 2, 16000, 0, "NONE", ""))
+        f.writeframes(bytes(32000))
+    seen = []
+
+    class Denied(BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append(self.path)
+            self.send_error(403)
+
+        def log_message(self, *args):
+            pass
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Denied) as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        class Source(Provider):
+            name = "ytmusic"
+            capabilities = frozenset({"play"})
+
+            async def formats(self, t, download=False):
+                return [
+                    Media(
+                        codec,
+                        f"http://127.0.0.1:{server.server_port}/{codec}?secret=private",
+                        format_id="251",
+                    )
+                    for codec in ("opus", "aac")
+                ]
+
+        def command(uid):
+            return [
+                sys.executable,
+                "-c",
+                "import sys;sys.stdout.buffer.write(open(sys.argv[1],'rb').read())",
+                str(path),
+                "--dump-single-json",
+                "ignored",
+            ]
+
+        monkeypatch.setattr(streams, "command", command)
+        try:
+            result = playback.run_queue(
+                Registry(ytmusic=Source()), [Track("ytmusic:track:iXQUu5Dti4g", "Test")], "best"
+            )
+        finally:
+            server.shutdown()
+            thread.join(timeout=2)
+    assert result == "finished"
+    assert {url.split("?")[0] for url in seen} == {"/opus", "/aac"}
+    with database() as db:
+        assert db.execute("SELECT COUNT(*) FROM play_history").fetchone()[0] == 1
+    output = capsys.readouterr()
+    assert "secret" not in output.err + output.out
