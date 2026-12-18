@@ -50,6 +50,22 @@ class YouTube(Provider):
         )
         return [t for r in rows if (t := self.parse(r, kind))][:limit]
 
+    async def edition(self, artist, title, song):
+        from .matching import normalize
+
+        rows = await asyncio.to_thread(
+            self.client.search, f"{artist} {song}", filter="songs", limit=10
+        )
+        for row in rows:
+            album = row.get("album")
+            if (
+                isinstance(album, dict)
+                and album.get("id")
+                and normalize(album.get("name") or "") == normalize(title)
+            ):
+                return await self.get("ytmusic:album:" + album["id"])
+        return None
+
     async def get(self, key):
         _, _, spec = key.partition(":")
         kind, _, uid = spec.partition(":")

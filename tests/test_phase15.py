@@ -179,3 +179,33 @@ def test_rejected_url_recovers_via_pipe(tmp_path, monkeypatch, capsys):
         assert db.execute("SELECT COUNT(*) FROM play_history").fetchone()[0] == 1
     output = capsys.readouterr()
     assert "secret" not in output.err + output.out
+
+
+async def test_spotify_edition(respx_mock):
+    import json
+
+    from music_cli.models import Album
+    from music_cli.spotify import release
+
+    key = "a" * 22
+    data = {
+        "uri": "spotify:album:" + key,
+        "title": "IV Deluxe",
+        "subtitle": "Artist",
+        "trackList": [{"title": "First"}],
+    }
+    body = json.dumps({"props": {"pageProps": {"state": {"data": {"entity": data}}}}})
+    respx_mock.get("https://open.spotify.com/embed/album/" + key).respond(
+        text=f'<script id="__NEXT_DATA__">{body}</script>'
+    )
+
+    class Source:
+        async def search(self, *args):
+            return [Album("a", "IV", "Artist")]
+
+        async def edition(self, artist, title, song):
+            assert song == "First"
+            return Album("b", title, artist, tracks=[Track("c", song)])
+
+    item = await release(Source(), "https://open.spotify.com/album/" + key + "?si=ignore")
+    assert item.id == "b"
