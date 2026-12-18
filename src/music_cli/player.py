@@ -11,7 +11,7 @@ from .ipc import IPC
 
 
 class Player:
-    def __init__(self, volume: int, video=False, *, gapless=False, user_agent=""):
+    def __init__(self, volume: int, video=False, *, gapless=False, user_agent="", stream=None):
         if not shutil.which("mpv"):
             raise MusicError("Install mpv to play music. See music doctor.")
         self.temp = tempfile.TemporaryDirectory(
@@ -49,7 +49,10 @@ class Player:
         if os.getenv("MUSIC_NULL_AUDIO") == "1":
             args.append("--ao=null")
         self.proc = subprocess.Popen(
-            args, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            args,
+            stdin=stream if stream is not None else subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
         )
 
         try:

@@ -35,6 +35,18 @@ The [platform guide](docs/installation.md) covers Linux, macOS, Windows Git Bash
 ## Listen
 
 ```sh
+music "Seedhe Maut Natkhat" --first --quality best
+music album "https://open.spotify.com/album/44Ig8dzqOkvkGDzaUof9lK" --list-only
+music playlist spotify "Daily mix" "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M" --limit 5
+music config set playback.auto_lyrics true
+```
+
+Search favors the requested artist and demotes likely covers, karaoke, live
+performances and remixes unless requested. This uses metadata and can miss
+alternate recordings. Verify the credits when a specific version matters.
+For playback stuck at 0:00, see [Ubuntu troubleshooting](docs/installation.md#ubuntu-playback-stops-at-000).
+
+```sh
 music album "Piano Nights" --quality best
 music play ./recording.flac
 music video ./concert.mp4

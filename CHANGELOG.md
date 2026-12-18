@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7 preview
+
+- Added automatic audio fallback, playback diagnostics and an offline tone test.
+- Added one-track lookahead, cover ranking, public Spotify album and playlist matching and optional synchronized lyrics.
+
 ## 0.6 preview
 
 - Play public YouTube Music tracks, albums and compatible videos with mpv.

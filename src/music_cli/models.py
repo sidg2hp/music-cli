@@ -12,6 +12,7 @@ class Media:
     height: int = 0
     estimated: bool = False
     user_agent: str = field(default="", repr=False)
+    format_id: str = ""
 
     @property
     def lossless(self):

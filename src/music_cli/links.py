@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 
 from .errors import MusicError
+from .matching import normalize
 
 
 class Metadata(HTMLParser):
@@ -20,10 +21,6 @@ class Metadata(HTMLParser):
             name = props.get("name") or props.get("property")
             if name and props.get("content"):
                 self.values.setdefault(name, props["content"])
-
-
-def normalize(text):
-    return " ".join(re.findall(r"[^\W_]+", text.casefold()))
 
 
 async def spotify(provider, key):
@@ -57,6 +54,10 @@ async def shared(sources, query, kind, source):
     url = urlsplit(query)
     host = url.hostname
     if host == "open.spotify.com":
+        if "/album/" in url.path and kind in {"album", "track"}:
+            from .spotify import release
+
+            return await release(sources.source("ytmusic"), query)
         match = re.fullmatch(r"/(?:intl-[a-zA-Z-]+/)?track/([A-Za-z0-9]{22})/?", url.path)
         if not match or kind != "track":
             raise MusicError("Use a public Spotify track URL.")

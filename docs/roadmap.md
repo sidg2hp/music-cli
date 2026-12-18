@@ -29,4 +29,6 @@ The first ten pull requests cover the MVP. Each builds on the previous phase.
 12. [Full-screen player, artwork, spectrum, equalizer and gapless playback](https://github.com/sidg2hp/music-cli/pull/15) · merged.
 13. [Provider compatibility, Audius, Subsonic and plugins](https://github.com/sidg2hp/music-cli/pull/16) · merged.
 
-14. [Public YouTube Music playback and Spotify track matching](https://github.com/sidg2hp/music-cli/pull/17) · in review.
+14. [Public YouTube Music playback and Spotify track matching](https://github.com/sidg2hp/music-cli/pull/17) · merged.
+
+15. [Stream recovery, preloading, Spotify imports, ranking and lyrics](https://github.com/sidg2hp/music-cli/pull/18) · in review.

@@ -39,3 +39,39 @@ def test_overlay(tmp_path):
     assert "Hello" in render(t, Media("mp3", ""), s)
     toggle(t, s)
     assert "lyrics" not in s.values
+
+
+def test_online_match(respx_mock):
+    from music_cli.lyrics import online
+    from music_cli.models import Track
+
+    row = {
+        "trackName": "Demo",
+        "artistName": "Singer",
+        "duration": 100,
+        "syncedLyrics": "[00:01]first\n[00:04]next",
+    }
+    route = respx_mock.get("https://lrclib.net/api/search").respond(
+        json=[dict(row, duration=115, syncedLyrics="[00:00]wrong"), row]
+    )
+    timeline = online(Track("ytmusic:track:x", "Demo (Remaster)", "Singer", duration=100))
+    assert route.calls[0].request.url.params["track_name"] == "Demo"
+    assert timeline.current(6) == "next" and timeline.current(2) == "first"
+
+
+def test_private_lyrics(monkeypatch):
+    from music_cli.lyrics import toggle
+    from music_cli.models import Track
+    from music_cli.state import State
+    from music_cli.storage import private
+
+    token = private.set(True)
+    monkeypatch.setattr(
+        "music_cli.lyrics.Pending", lambda t: pytest.fail("unexpected online lookup")
+    )
+    try:
+        s = State()
+        toggle(Track("ytmusic:track:x", "Demo"), s)
+        assert "private" in s.values["lyrics"]
+    finally:
+        private.reset(token)

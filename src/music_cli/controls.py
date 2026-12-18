@@ -89,6 +89,13 @@ def control(player, t, m):
             try:
                 event = ipc.events.get_nowait()
                 state.update(event)
+                if state.outcome == "error":
+                    from .ui import notice
+
+                    notice(
+                        "mpv: " + state.values.get("failure", "could not play this stream"),
+                        True,
+                    )
                 if event.get("event") == "file-loaded":
                     from .desktop import announce
 
@@ -97,7 +104,7 @@ def control(player, t, m):
                 break
         if server and not state.outcome:
             server.poll(state, t, ipc.send)
-        if state.loaded and start:
+        if state.loaded and start and state.values.get("seekable") is True:
             ipc.send("seek", start, "absolute+exact")
             start = 0
         if time.monotonic() - last >= 10:
@@ -119,6 +126,14 @@ def control(player, t, m):
         if state.loaded:
             record(t, state.values.get("time-pos") or 0)
         return state.outcome
+    if settings().playback.auto_lyrics and t.id.startswith(
+        ("ytmusic:", "audius:", "jamendo:", "archive:")
+    ):
+        from .lyrics import toggle as show_lyrics
+        from .storage import private
+
+        if not private.get():
+            show_lyrics(t, state)
     if full.get():
         from .art import load_cover
 

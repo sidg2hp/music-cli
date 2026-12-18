@@ -1,4 +1,6 @@
 import asyncio
+from contextlib import nullcontext
+from contextvars import ContextVar
 
 from .audio import choose, describe
 from .config import settings
@@ -7,19 +9,27 @@ from .errors import MusicError
 from .models import Media, Track
 from .player import Player
 from .providers import Registry
+from .streams import Preload, audio_pipe
 from .ui import notice
 
+prepared: ContextVar[Preload | None] = ContextVar("prepared", default=None)
 
-def listen(track: Track, media: Media) -> str:
+
+def listen(track: Track, media: Media, *, pipe=False) -> str:
     from .queueing import active
 
     q = active.get()
-    with Player(
-        q.volume if q else settings().playback.volume,
-        track.kind == "video",
-        user_agent=media.user_agent,
-    ) as player:
-        player.ipc.send("loadfile", media.url, "replace", request_id=1)
+    with (
+        audio_pipe(track, media) if pipe else nullcontext(None) as stream,
+        Player(
+            q.volume if q else settings().playback.volume,
+            track.kind == "video",
+            user_agent=media.user_agent,
+            stream=stream,
+        ) as player,
+    ):
+        player.ipc.send("request_log_messages", "warn")
+        player.ipc.send("loadfile", "fd://0" if pipe else media.url, "replace", request_id=1)
         if track.license_url:
             notice(track.license_url)
         notice(track.label() + " " + track.link + "\n" + describe(media))
@@ -31,15 +41,45 @@ def play_one(sources: Registry, t: Track, quality: str) -> str:
     if "play" not in provider.capabilities:
         notice("Open in service: " + t.link)
         return "skip"
+    from .queueing import active
+
+    q = active.get()
+    preload = prepared.get()
     for attempt in range(2):
-        options = asyncio.run(provider.formats(t))
+        options = preload.take(t.id) if preload else []
+        if not options:
+            options = asyncio.run(provider.formats(t))
         m = choose(options, quality, t.duration)
+        if preload and q and q.repeat != "track" and q.index + 1 < len(q.tracks):
+            following = q.tracks[q.index + 1]
+            if following.id.startswith("ytmusic:track:"):
+                preload.begin(following.id)
+        if t.id.startswith("ytmusic:track:"):
+            if settings().playback.transport == "auto":
+                result = listen(t, m)
+                if result != "error":
+                    return result
+                if quality == "best":
+                    alternate = next((x for x in options if x.codec != m.codec), None)
+                    if alternate:
+                        notice("Trying alternate audio: " + describe(alternate))
+                        result = listen(t, alternate)
+                        if result != "error":
+                            return result
+            notice("Streaming through yt-dlp. Seeking may be unavailable.")
+            result = listen(t, m, pipe=True)
+            if result == "error":
+                raise MusicError(
+                    "Unable to start YouTube audio. Check music doctor and your audio output."
+                )
+            return result
         result = listen(t, m)
         if result != "error":
             return result
         if provider.name == "local":
             break
-        notice("Refreshing stream…")
+        if attempt == 0:
+            notice("Refreshing stream…")
     raise MusicError("Playback failed. Try a different quality.")
 
 
@@ -90,6 +130,8 @@ def run_queue(sources, tracks, quality, repeat="off", shuffle=False, session=Non
     if shuffle:
         q.shuffle()
     gapless = settings().playback.gapless and quality in {"ask", "best"}
+    preload = Preload() if settings().playback.preload else None
+    prepared_token = prepared.set(preload)
     token = active.set(q)
     try:
         while True:
@@ -115,3 +157,6 @@ def run_queue(sources, tracks, quality, repeat="off", shuffle=False, session=Non
                 return action
     finally:
         active.reset(token)
+        prepared.reset(prepared_token)
+        if preload:
+            preload.clear()

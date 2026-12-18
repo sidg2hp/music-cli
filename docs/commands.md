@@ -117,13 +117,35 @@ Place `song.lrc` or `song.txt` next to `song.flac`. Run
 `music lyrics ./song.flac` to print the UTF-8 file. Press **l** in the
 foreground player to toggle the current line. LRC timestamps such as
 `[00:15.25]` follow playback position and seeking. Plain text has no timing.
-No lyrics are fetched from the network.
+Local recordings always use sidecars. For streamed recordings press **l** to
+look up synchronized lyrics on [LRCLIB](https://lrclib.net/docs). Enable
+`music config set playback.auto_lyrics true` for automatic lookup during
+interactive YouTube Music, Audius, Jamendo and Archive playback. The title
+and artist are sent to LRCLIB. The client checks the duration within three
+seconds and favors the same album. Private sessions suppress online lyrics.
+Availability and timing depend on community metadata.
 
 `music stats --month --limit 5` counts recorded plays for the current local
 calendar month. Omit `--month` for all history and add `--json` for scripts.
 A play is a history record, including interrupted plays. Private sessions
 create no records. Clearing history resets the counts and saved session
 but preserves playlists and favorites.
+
+## Public Spotify playlists and albums
+
+```sh
+music playlist spotify "Daily mix" "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M" --limit 5
+music playlist show "Daily mix"
+music album "https://open.spotify.com/album/44Ig8dzqOkvkGDzaUof9lK" --list-only
+```
+
+Imports use public embed metadata and YouTube Music searches without login.
+They create a new local list with matched tracks in order, preserving duplicates.
+Unmatched tracks are reported and skipped. Existing playlists are never replaced.
+Only entries exposed in the public embed are visible. The default limit is
+100 and can be lowered. Album URLs are matched by artist and release title.
+The source may differ in track availability or edition. No Spotify audio or
+account synchronization is involved.
 
 ## Full-screen playback
 

@@ -7,6 +7,7 @@ from .config import settings
 from .errors import MusicError
 from .jamendo import Jamendo
 from .local import Local
+from .matching import preference
 from .models import Track
 from .providers import BUILTINS, Provider, Registry
 from .ui import notice
@@ -93,6 +94,7 @@ async def results(
         unique.values(),
         key=lambda t: (
             0 if t.id.startswith("local:") else 1 if t.id.startswith("ytmusic:") else 2,
+            preference(q, t) if t.id.startswith("ytmusic:") and kind == "track" else (),
             order[t.id] if t.id.startswith("ytmusic:") else 0,
             t.title.casefold() != q,
             t.artist.casefold() != q,

@@ -4,40 +4,51 @@ import json
 import re
 import subprocess
 import sys
+import threading
+import time
+from contextlib import contextmanager
 
 from .errors import MusicError
 from .models import Media
 
 
-def resolve(video_id: str):
+def command(video_id: str):
     if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
         raise MusicError("Invalid YouTube recording ID.")
+    return [
+        sys.executable,
+        "-m",
+        "yt_dlp",
+        "--ignore-config",
+        "--no-playlist",
+        "--js-runtimes",
+        "node",
+        "--socket-timeout",
+        "10",
+        "--retries",
+        "1",
+        "--dump-single-json",
+        "https://www.youtube.com/watch?v=" + video_id,
+    ]
+
+
+def resolve(video_id: str):
     try:
         result = subprocess.run(
-            [
-                sys.executable,
-                "-m",
-                "yt_dlp",
-                "--ignore-config",
-                "--no-playlist",
-                "--js-runtimes",
-                "node",
-                "--socket-timeout",
-                "10",
-                "--retries",
-                "1",
-                "--dump-single-json",
-                "https://www.youtube.com/watch?v=" + video_id,
-            ],
+            command(video_id),
             capture_output=True,
             check=True,
             timeout=45,
         )
-        data = json.loads(result.stdout)
+        return parse(video_id, result.stdout)
     except (OSError, subprocess.SubprocessError, ValueError):
         raise MusicError(
             "Public stream unavailable. Check music doctor or try another release."
         ) from None
+
+
+def parse(video_id, stdout):
+    data = json.loads(stdout)
     if data.get("id") != video_id or data.get("is_live"):
         raise MusicError("Expected a public recording.")
     return data.get("formats") or []
@@ -64,6 +75,7 @@ def variants(rows, video=False):
                 channels=int(row.get("audio_channels") or 0),
                 height=int(row.get("height") or 0) if video else 0,
                 estimated=True,
+                format_id=str(row.get("format_id", "")),
                 user_agent=(row.get("http_headers") or {}).get("User-Agent", ""),
             )
         )
@@ -72,3 +84,96 @@ def variants(rows, video=False):
             "No compatible public stream. Try another release or check music doctor."
         )
     return found
+
+
+@contextmanager
+def audio_pipe(track, media):
+    if not re.fullmatch(r"[0-9A-Za-z_-]+", media.format_id):
+        raise MusicError("Missing stream format ID.")
+    args = command(track.id.removeprefix("ytmusic:track:"))
+    args[args.index("--dump-single-json") : -1] = [
+        "--quiet",
+        "--no-progress",
+        "-f",
+        media.format_id,
+        "-o",
+        "-",
+    ]
+    proc = subprocess.Popen(
+        args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+    )
+    try:
+        yield proc.stdout
+    finally:
+        if proc.stdout:
+            proc.stdout.close()
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+
+
+class Preload:
+    """One short-lived, cancellable lookup per queue. Never persist signed URLs."""
+
+    def __init__(self):
+        self.key = ""
+        self.process: subprocess.Popen[bytes] | None = None
+        self.started = 0.0
+        self.worker: threading.Thread | None = None
+        self.media: list[Media] = []
+
+    def clear(self):
+        proc = self.process
+        if proc and proc.poll() is None:
+            proc.kill()
+        if self.worker:
+            self.worker.join()
+        self.worker = None
+        self.process = None
+        self.key = ""
+        self.media = []
+
+    def begin(self, key):
+        if key == self.key:
+            return
+        self.clear()
+        uid = key.removeprefix("ytmusic:track:")
+        try:
+            proc = subprocess.Popen(
+                command(uid),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+            )
+        except (OSError, MusicError):
+            return
+        self.key = key
+        self.started = time.monotonic()
+        self.process = proc
+
+        def run():
+            try:
+                output, _ = proc.communicate(timeout=45)
+                if proc.returncode == 0:
+                    self.media = variants(parse(uid, output))
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+            except (MusicError, OSError, ValueError, TypeError, KeyError):
+                pass  # Fall back to normal resolution on demand.
+
+        self.worker = threading.Thread(target=run, daemon=True)
+        self.worker.start()
+
+    def take(self, key):
+        if key != self.key or time.monotonic() - self.started > 600 or not self.worker:
+            self.clear()
+            return []
+        self.worker.join()
+        media = self.media
+        self.clear()
+        return media
