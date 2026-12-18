@@ -252,3 +252,31 @@ def test_spotify_playlist(monkeypatch):
     with pytest.raises(MusicError, match="already exists"):
         playlists.import_spotify("demo", "url")
     assert len(calls) == 2
+
+
+def test_doctor_versions(monkeypatch):
+    from types import SimpleNamespace
+
+    from music_cli import doctor
+
+    monkeypatch.setattr(doctor.shutil, "which", lambda name: name)
+    versions = {"node": "v18.1.1", "deno": "deno 2.2.2"}
+    monkeypatch.setattr(
+        doctor.subprocess, "run", lambda args, **kw: SimpleNamespace(stdout=versions[args[0]])
+    )
+    assert not doctor.runtime_available()
+    versions["node"] = "v22.0.0"
+    assert doctor.runtime_available()
+
+
+def test_offline_audio(monkeypatch):
+    import shutil
+
+    import pytest
+
+    from music_cli.doctor import audio_test
+
+    if not shutil.which("mpv"):
+        pytest.skip("requires mpv")
+    monkeypatch.setenv("MUSIC_NULL_AUDIO", "1")
+    assert audio_test()
