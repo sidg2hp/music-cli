@@ -209,3 +209,46 @@ async def test_spotify_edition(respx_mock):
 
     item = await release(Source(), "https://open.spotify.com/album/" + key + "?si=ignore")
     assert item.id == "b"
+
+
+def test_spotify_playlist(monkeypatch):
+    import pytest
+
+    from music_cli import playlists, spotify
+    from music_cli.errors import MusicError
+    from music_cli.providers import Registry
+
+    async def collection(url, kind):
+        song = {
+            "uri": "spotify:track:1",
+            "title": "Song",
+            "subtitle": "Artist",
+            "duration": 92000,
+        }
+        return {
+            "trackList": [
+                song,
+                dict(song, uri="spotify:track:2", duration=82000),
+                song,
+                dict(song, uri="spotify:episode:3"),
+            ]
+        }
+
+    calls = []
+
+    class Provider:
+        async def search(self, *args):
+            calls.append(args)
+            return [
+                Track("ytmusic:track:1", "Song", "Tribute"),
+                Track("ytmusic:track:2", "Song", "Artist", duration=93),
+            ]
+
+    monkeypatch.setattr(spotify, "collection", collection)
+    monkeypatch.setattr(playlists, "registry", lambda: Registry(ytmusic=Provider()))
+    playlists.import_spotify("demo", "url")
+    with playlists.catalog() as db:
+        assert [t.id for t in playlists.read(db, "demo")] == ["ytmusic:track:2"] * 2
+    with pytest.raises(MusicError, match="already exists"):
+        playlists.import_spotify("demo", "url")
+    assert len(calls) == 2

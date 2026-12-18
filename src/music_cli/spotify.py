@@ -68,3 +68,48 @@ async def release(provider, url):
     ):
         return album
     raise MusicError(f"No matching YouTube Music edition of {artist} - {title}.")
+
+
+def match(row, candidates):
+    title = normalize(row["title"])
+    artist = normalize(row["subtitle"])
+    duration = (row.get("duration") or 0) / 1000
+    for t in candidates:
+        if not artist or normalize(t.artist) != artist:
+            continue
+        if duration and t.duration and abs(t.duration - duration) > 5:
+            continue
+        if normalize(t.title) == title:
+            return t
+    return None
+
+
+async def playlist(provider, url, limit):
+    from .ui import notice
+
+    data = await collection(url, "playlist")
+    rows = data["trackList"]
+    selected = rows[:limit]
+    notice(f"Matching {len(selected)} of {len(rows)} entries visible in the public playlist.")
+    tracks = []
+    cache = {}
+    for i, row in enumerate(selected, 1):
+        title = row.get("title") or ""
+        artist = row.get("subtitle") or ""
+        uri = row.get("uri") or ""
+        if uri.startswith("spotify:track:") and title and artist and uri not in cache:
+            try:
+                candidates = await provider.search(f"{artist} {title}", 10, "track")
+                cache[uri] = match(row, candidates)
+            except Exception:  # noqa: BLE001 - skip an unavailable search without revealing provider errors
+                notice(f"Skipped {i} (lookup failed): {artist} - {title}", True)
+                continue
+        t = cache.get(uri)
+        if not t:
+            notice(f"Skipped {i} (no confident match): {artist} - {title}", True)
+            continue
+        tracks.append(t)
+        notice(f"{i}/{len(selected)} {t.label()}")
+    if not tracks:
+        raise MusicError("No matching recordings. No playlist was saved.")
+    return tracks, len(selected) - len(tracks)

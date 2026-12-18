@@ -213,3 +213,19 @@ def export_file(name: str, path: Path):
     except FileExistsError:
         raise MusicError("Destination already exists.") from None
     notice(str(path))
+
+
+@app.command("spotify")
+def import_spotify(name: str, url: str, limit: int = 100):
+    """Create a local list from up to 100 visible public Spotify entries."""
+    from .spotify import playlist
+
+    if not 1 <= limit <= 100:
+        raise MusicError("Choose a limit between 1 and 100.")
+    with catalog() as db:
+        if db.execute("SELECT 1 FROM playlists WHERE name=?", (name,)).fetchone():
+            raise MusicError("Playlist already exists.")
+    items, skipped = asyncio.run(playlist(registry().source("ytmusic"), url, limit))
+    with catalog() as db:
+        save(db, name, items, True)
+    notice(f"Imported {len(items)} into {name}. Skipped {skipped}.")
