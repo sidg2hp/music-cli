@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import contextmanager
 
 from .errors import MusicError
 from .models import Media
@@ -74,6 +75,7 @@ def variants(rows, video=False):
                 channels=int(row.get("audio_channels") or 0),
                 height=int(row.get("height") or 0) if video else 0,
                 estimated=True,
+                format_id=str(row.get("format_id", "")),
                 user_agent=(row.get("http_headers") or {}).get("User-Agent", ""),
             )
         )
@@ -82,6 +84,36 @@ def variants(rows, video=False):
             "No compatible public stream. Try another release or check music doctor."
         )
     return found
+
+
+@contextmanager
+def audio_pipe(track, media):
+    if not re.fullmatch(r"[0-9A-Za-z_-]+", media.format_id):
+        raise MusicError("Missing stream format ID.")
+    args = command(track.id.removeprefix("ytmusic:track:"))
+    args[args.index("--dump-single-json") : -1] = [
+        "--quiet",
+        "--no-progress",
+        "-f",
+        media.format_id,
+        "-o",
+        "-",
+    ]
+    proc = subprocess.Popen(
+        args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+    )
+    try:
+        yield proc.stdout
+    finally:
+        if proc.stdout:
+            proc.stdout.close()
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
 
 
 class Preload:

@@ -73,3 +73,34 @@ def test_queue_prepares_next(monkeypatch):
     )
     assert seen == ["first", "prepared"]
     assert playback.prepared.get() is None
+
+
+def test_failure_diagnostic_is_sanitized():
+    from music_cli.state import State
+
+    s = State()
+    s.update({"event": "log-message", "text": "HTTP error 403 for https://host?token=secret"})
+    assert s.values["failure"] == "HTTP 403" and "secret" not in repr(s)
+
+
+def test_audio_fallback(monkeypatch):
+    from music_cli import playback
+    from music_cli.models import Media
+    from music_cli.providers import Provider, Registry
+
+    class Youtube(Provider):
+        name = "ytmusic"
+        capabilities = frozenset({"play"})
+
+        async def formats(self, t, download=False):
+            return [Media("opus", "a"), Media("aac", "b")]
+
+    calls = []
+
+    def play(t, m, pipe=False):
+        calls.append((m.codec, pipe))
+        return "finished" if pipe else "error"
+
+    monkeypatch.setattr(playback, "listen", play)
+    playback.play_one(Registry(ytmusic=Youtube()), Track("ytmusic:track:x", "Demo"), "best")
+    assert calls == [("opus", False), ("aac", False), ("opus", True)]
