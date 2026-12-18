@@ -13,6 +13,9 @@ volume = 80
 quality = "ask"
 resume = true
 notifications = false
+preload = true
+transport = "auto"
+auto_lyrics = false
 
 [search]
 limit = 15
@@ -59,3 +62,12 @@ music config set playback.gapless true
   local tracks share an mpv process and preload the next file. Online tracks
   load separately. Skipping, queue edits and changes in audio format can
   interrupt the transition.
+
+- Set playback.preload to false to disable speculative lookup of the next
+  YouTube Music recording. A single set of stream URLs is kept in memory
+  for at most ten minutes of reuse. A changed queue or failure falls back to
+  normal lookup. This does not make online playback gapless.
+- Set playback.transport to pipe to skip direct YouTube audio playback.
+  The default auto mode preserves seeking where possible.
+- Set playback.auto_lyrics to true to request synchronized lyrics automatically
+  for supported public streams. This contacts LRCLIB. See the command reference.

@@ -44,3 +44,31 @@ See [WSLg setup](https://learn.microsoft.com/windows/wsl/tutorials/gui-apps).
 
 Run `brew install uv mpv ffmpeg`, then install the CLI as above.
 Use `command -v mpv ffprobe ffmpeg music` to verify PATH.
+
+## Ubuntu playback stops at 0:00
+
+Run `music doctor --audio` at a comfortable volume. It uses mpv to play a
+one-second local tone without network access. If you hear nothing, check
+Ubuntu Sound settings, the selected output device and mute state.
+The test reports whether mpv finished and cannot confirm audible sound.
+The optional Jamendo ID and Audius setting do not affect YouTube playback.
+
+When the tone works, try a single public track.
+
+```sh
+music play "Led Zeppelin Stairway to Heaven" --source ytmusic --first --quality best
+```
+
+With best quality, the player tries another available codec if direct playback
+fails. It can then stream the original selection through yt-dlp to mpv without
+saving an audio file. To skip direct playback while testing, run
+
+```sh
+music config set playback.transport pipe
+music play "Seedhe Maut Natkhat" --source ytmusic --first --quality best
+music config set playback.transport auto
+```
+
+Piped playback can limit seeking and resume. If both paths fail, include
+`music --version`, `music doctor`, `mpv --version`, and the short mpv error
+in a report. Never paste signed stream URLs, cookies or credentials.

@@ -37,6 +37,7 @@ resolves temporary HTTPS streams at playback time. mpv plays the chosen
 stream. Audio variants are lossy with approximate rates. Video requires
 a combined audio/video format. The provider does not export recordings.
 
+Public album and playlist links are covered in the [command reference](commands.md#public-spotify-playlists-and-albums).
 Public Spotify track links use the page title and artist to find a YouTube
 Music recording, preferring the same album. Versions can differ. No Spotify
 account, playlist access or Spotify audio is involved. A submitted Spotify link
