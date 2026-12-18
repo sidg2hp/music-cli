@@ -19,5 +19,5 @@ def preference(query: str, track: Track):
     artist = normalize(track.artist)
     requested = set(ALTERNATES.findall(terms))
     markers = set(ALTERNATES.findall(normalize(f"{track.title} {track.artist} {track.album}")))
-    artist_match = bool(artist and f" {artist} " in f" {terms} ")
+    artist_match = bool(artist and artist != terms and f" {artist} " in f" {terms} ")
     return (bool(markers - requested), not artist_match, bool(requested - markers))

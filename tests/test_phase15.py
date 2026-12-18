@@ -280,3 +280,10 @@ def test_offline_audio(monkeypatch):
         pytest.skip("requires mpv")
     monkeypatch.setenv("MUSIC_NULL_AUDIO", "1")
     assert audio_test()
+
+
+def test_artist_named_after_another_song():
+    song = Track("ytmusic:track:one", "Natkhat", "Seedhe Maut")
+    artist = Track("ytmusic:track:two", "Jigar", "Natkhat")
+    assert sorted([song, artist], key=lambda t: preference("natkhat", t))[0] == song
+    assert sorted([song, artist], key=lambda t: preference("natkhat jigar", t))[0] == artist
