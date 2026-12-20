@@ -3,6 +3,7 @@
 import asyncio
 
 from .errors import MusicError
+from .matching import normalize
 from .models import Album, Track
 from .providers import Provider
 
@@ -50,9 +51,39 @@ class YouTube(Provider):
         )
         return [t for r in rows if (t := self.parse(r, kind))][:limit]
 
-    async def edition(self, artist, title, song):
-        from .matching import normalize
+    async def expand_title(self, query: str, tracks: list[Track], limit: int):
+        """Include independent releases when several artists share the same title."""
+        title = normalize(query)
+        if not title or limit < 3:
+            return tracks
+        exact = [t for t in tracks if normalize(t.title) == title]
+        artists = {normalize(t.artist) for t in exact if t.artist}
+        if len(artists) < 2:
+            return tracks
+        ids = {t.id for t in tracks}
+        additions = []
+        try:
+            extra = await asyncio.wait_for(self.search(f"{query} indie", 10, "track"), 3)
+            for t in extra:
+                artist = normalize(t.artist)
+                if (
+                    t.id in ids
+                    or not artist
+                    or artist in artists
+                    or normalize(t.title) != title
+                ):
+                    continue
+                additions.append(t)
+                ids.add(t.id)
+                artists.add(artist)
+                if len(additions) == 2:
+                    break
+        except Exception:  # Keep the main results if the optional lookup fails.
+            additions = []
+        others = [t for t in tracks if normalize(t.title) != title]
+        return (exact[:2] + additions + exact[2:] + others)[:limit]
 
+    async def edition(self, artist, title, song):
         rows = await asyncio.to_thread(
             self.client.search, f"{artist} {song}", filter="songs", limit=10
         )

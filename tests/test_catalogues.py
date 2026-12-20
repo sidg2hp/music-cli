@@ -192,3 +192,54 @@ def test_resolver(monkeypatch):
     assert resolve("iXQUu5Dti4g")[0]["acodec"] == "opus"
     with pytest.raises(MusicError):
         resolve("bad/id")
+
+
+async def test_ambiguous_title_adds_distinct_exact_recordings(monkeypatch):
+    from music_cli.discovery import results
+    from music_cli.providers import Registry
+
+    def row(key, title, artist):
+        return {"videoId": key, "title": title, "artists": [{"name": artist}]}
+
+    regular = [
+        row("one", "Rog", "A"),
+        row("other", "Longer Rog", "C"),
+        row("two", "ROG", "B"),
+        row("last", "Something", "D"),
+    ]
+    calls = []
+
+    def search(query, **kw):
+        calls.append(query)
+        if query == "rog indie":
+            return [regular[0], row("bad", "Other", "Someone"), row("three", "Rog", "Darzi")]
+        return regular
+
+    client = SimpleNamespace(search=search)
+    monkeypatch.setitem(sys.modules, "ytmusicapi", SimpleNamespace(YTMusic=lambda: client))
+    providers = Registry(ytmusic=YouTube())
+    found = await results(providers, "rog", limit=4)
+    assert [t.artist for t in found] == ["A", "B", "Darzi", "C"]
+    assert calls == ["rog", "rog indie"]
+    calls.clear()
+    await results(providers, "Darzi Rog", limit=4)
+    await results(providers, "rog", limit=1)
+    assert calls == ["Darzi Rog", "rog"]
+
+
+async def test_title_expansion_failure_keeps_primary_results(monkeypatch):
+    from music_cli.discovery import results
+    from music_cli.providers import Registry
+
+    def search(query, **kw):
+        if query != "title":
+            raise TimeoutError
+        return [
+            {"title": "Title", "artists": [{"name": key}], "videoId": key}
+            for key in ("one", "two")
+        ]
+
+    client = SimpleNamespace(search=search)
+    monkeypatch.setitem(sys.modules, "ytmusicapi", SimpleNamespace(YTMusic=lambda: client))
+    found = await results(Registry(ytmusic=YouTube()), "title")
+    assert [t.artist for t in found] == ["one", "two"]

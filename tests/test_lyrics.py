@@ -75,3 +75,59 @@ def test_private_lyrics(monkeypatch):
         assert "private" in s.values["lyrics"]
     finally:
         private.reset(token)
+
+
+def test_youtube_timed_fallback(monkeypatch, respx_mock):
+    from types import SimpleNamespace
+
+    import ytmusicapi
+
+    from music_cli.lyrics import online
+    from music_cli.models import Track
+
+    track = Track("ytmusic:track:abcdefghijk", "Shared title", "Artist", duration=164)
+    route = respx_mock.get("https://lrclib.net/api/search").respond(json=[])
+    playlist = {"tracks": [{"videoId": "abcdefghijk"}], "lyrics": "browse"}
+    lines = [
+        SimpleNamespace(text="second", start_time=80100),
+        SimpleNamespace(text="first\x1b", start_time=61890),
+    ]
+
+    def lookup(key, timestamps):
+        assert key == "browse" and timestamps
+        return {"hasTimestamps": True, "lyrics": lines}
+
+    client = SimpleNamespace(get_watch_playlist=lambda **kw: playlist, get_lyrics=lookup)
+    monkeypatch.setattr(ytmusicapi, "YTMusic", lambda: client)
+    timeline = online(track)
+    assert "1:02" in timeline.current(0)
+    assert timeline.current(61.89) == "first"
+    assert timeline.current(80.1) == "second"
+    route.respond(status_code=503)
+    assert online(track).current(80.1) == "second"
+    route.respond(json=[])
+    playlist["tracks"] = [{"videoId": "wrongartist"}]
+    assert online(track) == "No synchronized lyrics matched."
+
+
+def test_lyrics_do_not_guess_timing(monkeypatch, respx_mock):
+    from types import SimpleNamespace
+
+    import ytmusicapi
+
+    from music_cli.lyrics import online
+    from music_cli.models import Track
+
+    respx_mock.get("https://lrclib.net/api/search").respond(json=[])
+    client = SimpleNamespace(
+        get_watch_playlist=lambda **kw: {
+            "tracks": [{"videoId": "abcdefghijk"}],
+            "lyrics": "id",
+        },
+        get_lyrics=lambda *a, **kw: {"hasTimestamps": False, "lyrics": "plain text"},
+    )
+    monkeypatch.setattr(ytmusicapi, "YTMusic", lambda: client)
+    assert (
+        online(Track("ytmusic:track:abcdefghijk", "Demo", "Artist", duration=100))
+        == "No synchronized lyrics matched."
+    )
