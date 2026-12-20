@@ -2,7 +2,7 @@
 name = "music-cli"
 description = "Keyboard-driven music player for local libraries and public streams"
 readme = "README.md"
-version = "0.7.0.dev0"
+version = "0.8.0.dev0"
 authors = [
     { name = "sidg2hp", email = "149054853+sidg2hp@users.noreply.github.com" }
 ]
