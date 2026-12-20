@@ -22,6 +22,11 @@ when a title matches a command name. Running `music` prompts for a query.
 | Cleanup | `music cache info`, `music cache clear`, `music history clear` |
 | Diagnostics | `music doctor --json` |
 
+For a shared song title, include the artist, e.g. `music "Darzi Rog" --first --quality best`.
+When multiple artists match the title exactly, YouTube Music search also tries
+the title with “indie” and includes up to two new exact matches from other artists.
+For a specific recording you can always use its ID.
+
 The picker accepts arrows, Enter, shortcuts 1–9 and Esc. For noninteractive
 playback pass an exact ID and `--quality best`. Media links and credentials
 are excluded from session checkpoints. History contains titles and local paths.
@@ -122,8 +127,11 @@ look up synchronized lyrics on [LRCLIB](https://lrclib.net/docs). Enable
 `music config set playback.auto_lyrics true` for automatic lookup during
 interactive YouTube Music, Audius, Jamendo and Archive playback. The title
 and artist are sent to LRCLIB. The client checks the duration within three
-seconds and favors the same album. Private sessions suppress online lyrics.
-Availability and timing depend on community metadata.
+seconds and favors the same album. If LRCLIB has no timed match or is
+unavailable, YouTube Music tracks also check the selected recording's own
+timed lyrics using its video ID. During a long intro the player shows when
+the first line starts. Private sessions suppress both online lookups.
+Some recordings have no timed lyrics on either service.
 
 `music stats --month --limit 5` counts recorded plays for the current local
 calendar month. Omit `--month` for all history and add `--json` for scripts.

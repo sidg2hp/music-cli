@@ -1,5 +1,6 @@
 """Local sidecars and optional synchronized lyrics for streamed recordings."""
 
+import math
 import re
 import threading
 from bisect import bisect_right
@@ -38,7 +39,14 @@ STAMP = re.compile(r"\[(\d+):([0-5]\d)(?:[.:](\d{1,3}))?\]")
 
 
 class Timeline:
-    def __init__(self, text: str):
+    def __init__(self, text: str | list[tuple[float, str]]):
+        events = self._parse(text) if isinstance(text, str) else text
+        ordered = sorted(events, key=lambda pair: pair[0])
+        self.times = [at for at, _ in ordered]
+        self.lines = [line for _, line in ordered]
+
+    @staticmethod
+    def _parse(text: str):
         events = []
         offset = re.search(r"\[offset:([+-]?\d+)\]", text, re.I)
         shift = int(offset[1]) / 1000 if offset else 0
@@ -46,18 +54,19 @@ class Timeline:
             for match in STAMP.finditer(line):
                 at = int(match[1]) * 60 + int(match[2]) + float("0." + (match[3] or "0"))
                 events.append((at - shift, STAMP.sub("", line).strip()))
-        events.sort(key=lambda pair: pair[0])
-        self.times = [at for at, _ in events]
-        self.lines = [line for _, line in events]
+        return events
 
     def current(self, seconds: float) -> str:
         i = bisect_right(self.times, seconds) - 1
         if not self.lines:
             return "No timestamps. Use music lyrics FILE for plain text."
+        if i < 0 and self.times[0] >= 10:
+            minutes, secs = divmod(math.ceil(self.times[0]), 60)
+            return f"Lyrics start at {minutes}:{secs:02}"
         return self.lines[i] if i >= 0 else "…"
 
 
-def online(track):
+def _lrclib(track):
     title = re.sub(
         r"(?i)\s*(?:[-–]|\()\s*(?:\d{4} )?remaster(?:ed)?(?: \d{4})?\)?$", "", track.title
     )
@@ -98,15 +107,52 @@ def online(track):
     return "No synchronized lyrics matched."
 
 
+def _youtube(video_id: str):
+    from ytmusicapi import YTMusic
+
+    client = YTMusic()
+    playlist = client.get_watch_playlist(videoId=video_id, limit=1)
+    tracks = playlist.get("tracks") or []
+    key = playlist.get("lyrics")
+    if not isinstance(key, str) or not key or not isinstance(tracks, list) or not tracks:
+        return None
+    if tracks[0].get("videoId") != video_id:
+        return None
+    data = client.get_lyrics(key, timestamps=True)
+    if not data or not data["hasTimestamps"]:
+        return None
+    events = [
+        (line.start_time / 1000, "".join(c for c in line.text if c.isprintable()).strip())
+        for line in data["lyrics"]
+        if line.start_time >= 0
+    ]
+    if not any(text for _, text in events):
+        return None
+    return Timeline(events)
+
+
+def online(track):
+    try:
+        result = _lrclib(track)
+    except (httpx.HTTPError, ValueError, TypeError, AttributeError, KeyError):
+        result = "Lyrics service unavailable."
+    if isinstance(result, Timeline):
+        return result
+    match = re.fullmatch(r"ytmusic:track:([A-Za-z0-9_-]{11})", track.id)
+    if match:
+        try:
+            return _youtube(match[1]) or result
+        except Exception:  # A provider failure must never interrupt playback.
+            return "Lyrics service unavailable."
+    return result
+
+
 class Pending:
     def __init__(self, track):
         self.result: Timeline | str = "Looking up synced lyrics…"
 
         def fetch():
-            try:
-                self.result = online(track)
-            except (httpx.HTTPError, ValueError, TypeError, AttributeError, KeyError):
-                self.result = "Lyrics service unavailable."
+            self.result = online(track)
 
         threading.Thread(target=fetch, daemon=True).start()
 
