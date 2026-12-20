@@ -34,6 +34,36 @@ The [platform guide](docs/installation.md) covers Linux, macOS, Windows Git Bash
 
 ## Listen
 
+Play a song, a one-pass mix, a continuous station or the full album containing a song.
+
+```sh
+music "Darzi Rog" --first --quality best
+music mix "Darzi Rog" --first
+music radio "Darzi Rog" --first
+music album "Darzi Rog" --from-track --first
+music album "Darzi Awaaz" --first
+```
+
+While listening, press **M** to build a mix around the current song or **A**
+to start its album at track one. Press **l** for the current lyric above a
+single status line. Press **E** to choose an equalizer preset or **e** to
+cycle through them. Use **h** for help.
+
+```sh
+music eq
+music eq bass-boost
+music eq balanced
+music eq treble-boost
+music eq smooth
+music eq custom --bass 4 --mid 1 --treble -2
+music eq flat
+```
+
+Each preset command saves a new default. Keyboard changes last for the queue.
+See [EQ settings](docs/configuration.md#equalizer) for the available controls.
+
+### More ways to play
+
 ```sh
 music "Seedhe Maut Natkhat" --first --quality best
 music album "https://open.spotify.com/album/44Ig8dzqOkvkGDzaUof9lK" --list-only
@@ -76,6 +106,8 @@ music play "song title" --source local
 | n · p | Next · previous |
 | a · Tab | Add a song · manage queue |
 | r · s | Repeat mode · shuffle |
+| M · A | Start a mix · play the whole album |
+| e · E · l | Cycle EQ · select EQ · toggle lyrics |
 | f · d | Favorite · choose export format |
 | v | Cycle video on the same recording when available |
 | h · Esc · q | Help · back from a single-track session · quit |

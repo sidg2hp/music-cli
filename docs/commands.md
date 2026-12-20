@@ -133,20 +133,45 @@ playlist and creates a new list only if all entries are readable audio.
 possible. Existing destinations and mixed online/local lists are refused.
 Keep the music alongside the playlist when moving it to another machine.
 
-`music artist NAME` lists matching albums and tracks. Use `music similar QUERY`
-to inspect candidates before starting `music radio QUERY`. Once a seed is
-chosen, recommendations stay on its provider. The ranking favors matching
-artist, then genre and album. No listening history is sent for recommendations.
-The seed plays first, followed by a shuffled selection (up to 25 related
-tracks by default). Radio reshuffles this pool until stopped. Pass `--once`
-for a single pass, `--limit 10` for a smaller pool, or `--source local` for
-offline discovery. Sparse tags may produce no matches.
+## Mixes, radio and whole albums
+
+```sh
+music mix "Darzi Rog" --source ytmusic --first --limit 8 --list-only
+music mix "Darzi Rog" --first
+music radio "Darzi Rog" --first --background
+music album "Darzi Awaaz" --source ytmusic --first --list-only
+music album "Darzi Rog" --from-track --first
+```
+
+Omit `--first` to select a recording or edition. Use `--list-only` to inspect
+the order before playing. These queues use the saved quality, choosing best
+when the default is ask. Pass `--quality ask` explicitly for per-track choices.
+
+- `mix` plays the seed followed by up to 25 related songs, then stops.
+  `--limit` controls how many songs follow the seed, from 1 to 100.
+- `radio` reshuffles the pool after each pass. Use `--once` for a single pass.
+  YouTube Music song radio uses the seed ID to find recommendations, including
+  other artists. If unavailable, the player looks for matching artist, genre
+  and album on the same source. Local discovery uses the configured library.
+  No listening history is sent. `music similar QUERY` lists metadata matches.
+- `album` plays the available tracks in release order. With `--from-track`,
+  start from a song title or ID. YouTube Music uses its linked release ID.
+  Other album providers need matching album metadata and track membership.
+  `music artist NAME` lists matching releases and songs.
+
+During playback, **M** keeps the current track playing and replaces the queue
+with that song and a new mix. **A** replaces the queue with the full album
+starting at track one. Both turn shuffle and repeat off. They leave the old
+queue intact if the lookup fails. Saved playlists are unchanged.
 
 ## Lyrics and listening counts
 
 Place `song.lrc` or `song.txt` next to `song.flac`. Run
 `music lyrics ./song.flac` to print the UTF-8 file. Press **l** in the
-foreground player to toggle the current line. LRC timestamps such as
+foreground player to toggle the current line. Both player views put the
+lyric at the top and a single playback row underneath. Narrow terminals
+drop optional details. Press **h** for controls. The online lyrics toggle
+follows the current queue and resets when that session ends. LRC timestamps such as
 `[00:15.25]` follow playback position and seeking. Plain text has no timing.
 Local recordings always use sidecars. For streamed recordings press **l** to
 look up synchronized lyrics on [LRCLIB](https://lrclib.net/docs). Enable
@@ -197,7 +222,8 @@ view opens. Redirected input or output disables the interactive display.
 | Tab, a | Edit the queue, add a track |
 | f, d | Favorite, export |
 | l, v | Toggle lyrics or available video |
-| e, x | Cycle equalizer, toggle local spectrum |
+| e, E, x | Cycle EQ, choose EQ, toggle local spectrum |
+| M, A | Build a mix, start the full album |
 | h or ?, Esc, q | Toggle help, go back, quit |
 
 At 64 columns by 20 rows or larger, FFmpeg can display a color thumbnail

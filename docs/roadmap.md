@@ -33,4 +33,5 @@ The first ten pull requests cover the MVP. Each builds on the previous phase.
 
 15. [Stream recovery, preloading, Spotify imports, ranking and lyrics](https://github.com/sidg2hp/music-cli/pull/18) · merged.
 
-16. Faster forced pipe startup, bounded refresh and foreground timing diagnostics · in development.
+16. [Forced pipe startup and timing diagnostics](https://github.com/sidg2hp/music-cli/pull/20) · merged.
+17. Named and custom EQ, compact lyrics, song mixes and whole-album playback · in development.
