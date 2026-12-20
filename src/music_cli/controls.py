@@ -155,6 +155,7 @@ def control(player, t, m, *, pipe=False):
             ):
                 (runtime() / server.startup).touch()
                 server.startup = None
+                server.start_limit = None
             time.sleep(0.05)
         return finish()
     if settings().playback.auto_lyrics and t.id.startswith(

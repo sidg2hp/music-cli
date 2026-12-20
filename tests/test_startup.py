@@ -248,3 +248,41 @@ def test_interactive_render_emits_only_once(capsys):
         copy_context().run(timing.mark, "playing")
     out = capsys.readouterr()
     assert out.err.count("Startup") == 1 and "stopped" not in out.err
+
+
+def test_background_deadline_bounds_resolver(monkeypatch):
+    from types import SimpleNamespace
+
+    from music_cli import remote
+
+    server = SimpleNamespace(start_limit=14.0)
+    token = remote.service.set(server)
+    monkeypatch.setattr(remote, "time", SimpleNamespace(monotonic=lambda: 10.0))
+    seen = []
+
+    def run(*a, **kw):
+        seen.append(kw["timeout"])
+        return SimpleNamespace(stdout=b'{"id":"12345678901"}')
+
+    monkeypatch.setattr(subprocess, "run", run)
+    try:
+        streams.resolve("12345678901")
+        server.start_limit = 9.0
+        with pytest.raises(MusicError, match="timed out"):
+            streams.resolve("12345678901")
+        server.start_limit = None
+        streams.resolve("12345678901")
+    finally:
+        remote.service.reset(token)
+    assert seen == [4, 45]
+
+
+def test_loaded_without_progress_keeps_worker_deadline():
+    from music_cli.remote import Service
+    from music_cli.state import State
+
+    server = object.__new__(Service)
+    server.start_limit = 0
+    state = State(loaded=True)
+    server.poll(state, None, None)
+    assert state.outcome == "quit"

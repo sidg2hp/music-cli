@@ -10,6 +10,7 @@ from contextlib import contextmanager
 
 from .errors import MusicError
 from .models import Media
+from .remote import startup_timeout
 
 
 def command(video_id: str):
@@ -38,7 +39,7 @@ def resolve(video_id: str):
             command(video_id),
             capture_output=True,
             check=True,
-            timeout=45,
+            timeout=startup_timeout(45),
         )
         return parse(video_id, result.stdout)
     except (OSError, subprocess.SubprocessError, ValueError):
@@ -223,7 +224,10 @@ class Preload:
         if key != self.key or time.monotonic() - self.started > 600 or not self.worker:
             self.clear()
             return []
-        self.worker.join()
+        self.worker.join(timeout=startup_timeout(45))
+        if self.worker.is_alive():
+            self.clear()
+            return []
         media = self.media
         self.clear()
         return media

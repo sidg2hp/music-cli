@@ -59,8 +59,6 @@ class Service:
                     return
 
     def poll(self, state, track, send):
-        if state.loaded:
-            self.start_limit = None
         if self.start_limit is not None and time.monotonic() >= self.start_limit:
             state.outcome = "quit"
             return
@@ -104,6 +102,17 @@ class Service:
 
 
 service: ContextVar[Service | None] = ContextVar("service", default=None)
+
+
+def startup_timeout(maximum: float) -> float:
+    """Leave the worker time to reap children before the launcher gives up."""
+    server = service.get()
+    if server is None or server.start_limit is None:
+        return maximum
+    remaining = server.start_limit - time.monotonic()
+    if remaining <= 0:
+        raise MusicError("Background player startup timed out.")
+    return min(maximum, remaining)
 
 
 def request(action, value=None):
