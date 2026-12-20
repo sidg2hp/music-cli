@@ -21,6 +21,7 @@ from .playback import run_queue
 from .playlists import app as playlists
 from .recommend import artist, radio, similar
 from .storage import favorites, history, private, resume, stats
+from .timing import mark, measure
 from .ui import notice, plain
 from .video import video as video_command
 
@@ -89,8 +90,14 @@ def play(
     shuffle: bool = False,
     repeat: str = "off",
     quality: str = "",
+    timings: Annotated[
+        bool,
+        typer.Option("--timings", help="Print elapsed foreground startup times to stderr."),
+    ] = False,
 ):
     """Pick a song or local file."""
+    if timings and (video or background):
+        raise typer.BadParameter("--timings requires foreground audio playback.")
     if video and background:
         raise typer.BadParameter("Background mode supports audio only.")
     if video:
@@ -100,21 +107,23 @@ def play(
     from .models import Album
 
     while True:
-        rows = asyncio.run(
-            results(sources, query, source=source, limit=settings().search.limit)
-        )
-        t = (
-            rows[0]
-            if first and rows
-            else pick("Select recording", rows, [r.label() for r in rows])
-        )
-        if isinstance(t, Album):
-            return album(t.id, shuffle, repeat, quality, background=background)
-        if background:
-            return start(sources, [t], quality, repeat, shuffle)
-        action = run_queue(
-            sources, [t], quality or settings().playback.quality, repeat, shuffle
-        )
+        with measure(timings):
+            rows = asyncio.run(
+                results(sources, query, source=source, limit=settings().search.limit)
+            )
+            mark("lookup")
+            t = (
+                rows[0]
+                if first and rows
+                else pick("Select recording", rows, [r.label() for r in rows])
+            )
+            if isinstance(t, Album):
+                return album(t.id, shuffle, repeat, quality, background=background)
+            if background:
+                return start(sources, [t], quality, repeat, shuffle)
+            action = run_queue(
+                sources, [t], quality or settings().playback.quality, repeat, shuffle
+            )
         if action != "back" or not sys.stdin.isatty():
             break
         query = typer.prompt("Search")

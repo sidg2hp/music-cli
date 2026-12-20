@@ -10,6 +10,7 @@ from .models import Media, Track
 from .player import Player
 from .providers import Registry
 from .streams import Preload, audio_pipe
+from .timing import mark
 from .ui import notice
 
 prepared: ContextVar[Preload | None] = ContextVar("prepared", default=None)
@@ -19,6 +20,7 @@ def listen(track: Track, media: Media, *, pipe=False, reuse=False) -> str:
     from .queueing import active
 
     q = active.get()
+    mark("pipe-reuse" if reuse else "pipe-fresh" if pipe else "direct")
     with (
         audio_pipe(track, media, reuse=reuse) if pipe else nullcontext(None) as stream,
         Player(
@@ -33,7 +35,10 @@ def listen(track: Track, media: Media, *, pipe=False, reuse=False) -> str:
         if track.license_url:
             notice(track.license_url)
         notice(track.label() + " " + track.link + "\n" + describe(media))
-        return control(player, track, media, pipe=pipe)
+        result = control(player, track, media, pipe=pipe)
+        if result == "error":
+            mark("start-error")
+        return result
 
 
 def play_one(sources: Registry, t: Track, quality: str) -> str:
@@ -49,6 +54,7 @@ def play_one(sources: Registry, t: Track, quality: str) -> str:
         options = preload.take(t.id) if preload else []
         if not options:
             options = asyncio.run(provider.formats(t))
+        mark("resolved")
         m = choose(options, quality, t.duration)
         if preload and q and q.repeat != "track" and q.index + 1 < len(q.tracks):
             following = q.tracks[q.index + 1]

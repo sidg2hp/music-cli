@@ -12,6 +12,7 @@ from .queueing import active, browse
 from .screen import PALETTES, frame, full, theme
 from .state import State
 from .storage import checkpoint, record
+from .timing import mark
 from .view import render
 
 
@@ -92,7 +93,10 @@ def control(player, t, m, *, pipe=False):
         while not state.outcome:
             try:
                 event = ipc.events.get_nowait()
+                was_started = state.started
                 state.update(event)
+                if state.started and not was_started:
+                    mark("playing")
                 if state.outcome == "error":
                     from .ui import notice
 

@@ -199,3 +199,52 @@ def test_rejected_or_stalled_pipe_refreshes_in_real_player(
         assert db.execute("SELECT COUNT(*) FROM play_history").fetchone()[0] == 1
     out = capsys.readouterr()
     assert "secret" not in out.err + out.out
+
+
+def test_timing_summary_is_opt_in_and_scoped(monkeypatch, capsys):
+    from music_cli import timing
+
+    clock = iter([0, 0.25, 2, 2.25, 3, 4, 5, 6])
+    monkeypatch.setattr(timing, "monotonic", lambda: next(clock))
+    with timing.measure(False):
+        timing.mark("lookup")
+    assert not capsys.readouterr().err
+    with timing.measure(True):
+        for stage in (
+            "lookup",
+            "resolved",
+            "pipe-reuse",
+            "start-error",
+            "pipe-fresh",
+            "playing",
+            "playing",
+        ):
+            timing.mark(stage)
+    timing.mark("direct")
+    out = capsys.readouterr()
+    assert not out.out and out.err.strip() == (
+        "Startup · lookup 0.25s · resolved 2.00s · pipe-reuse 2.25s · "
+        "start-error 3.00s · pipe-fresh 4.00s · playing 5.00s"
+    )
+
+
+def test_timing_failure_excludes_track_details(capsys):
+    from music_cli import timing
+
+    with pytest.raises(ValueError), timing.measure(True):
+        timing.mark("lookup")
+        raise ValueError("private recording https://example.org/secret")
+    out = capsys.readouterr()
+    assert "failed" in out.err and "private" not in out.err and "secret" not in out.err
+
+
+def test_interactive_render_emits_only_once(capsys):
+    from contextvars import copy_context
+
+    from music_cli import timing
+
+    with timing.measure(True):
+        timing.mark("lookup")
+        copy_context().run(timing.mark, "playing")
+    out = capsys.readouterr()
+    assert out.err.count("Startup") == 1 and "stopped" not in out.err
