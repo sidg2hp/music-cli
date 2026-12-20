@@ -27,3 +27,24 @@ def test_ipc(monkeypatch):
         else:
             pytest.fail("No IPC response")
     assert p.proc.poll() is not None
+
+
+def test_mpv_accepts_presets(monkeypatch):
+    import shutil
+
+    from music_cli.equalizer import PRESETS, curve
+
+    if not shutil.which("mpv"):
+        pytest.skip("requires mpv")
+    monkeypatch.setenv("MUSIC_NULL_AUDIO", "1")
+    with Player(35) as player:
+        player.ipc.send("loadfile", "av://lavfi:sine=frequency=440:duration=30", "replace")
+        while player.ipc.events.get(timeout=5).get("event") != "file-loaded":
+            assert player.proc.poll() is None
+        for i, graph in enumerate([*PRESETS.values(), curve(5, -3, 1), ""], 10):
+            player.ipc.send("af", "set", graph, request_id=i)
+            while True:
+                event = player.ipc.events.get(timeout=5)
+                if event.get("request_id") == i:
+                    assert event["error"] == "success", graph
+                    break

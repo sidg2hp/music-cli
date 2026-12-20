@@ -14,6 +14,7 @@ from .config import config, settings
 from .discovery import registry, results
 from .doctor import doctor
 from .downloads import download
+from .equalizer import eq
 from .errors import report
 from .lyrics import lyrics
 from .picker import pick
@@ -52,6 +53,7 @@ app.command()(radio)
 app.command()(lyrics)
 register(app)
 app.command()(config)
+app.command()(eq)
 app.command()(cache)
 app.command()(history)
 app.command()(stats)

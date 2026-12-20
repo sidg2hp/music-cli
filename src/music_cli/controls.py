@@ -23,6 +23,8 @@ def command(key, state, send):
             (-1 if key.endswith("left") else 1) * (30 if key.startswith("s-") else 5),
             "relative+exact",
         )
+    if key == "E":
+        state.outcome = "eq"
     if key == "e":
         from .equalizer import cycle
 
@@ -64,13 +66,13 @@ def control(player, t, m, *, pipe=False):
         ipc.send("observe_property", i, name)
 
     from .config import settings
-    from .equalizer import PRESETS
+    from .equalizer import graph
 
     session = active.get()
     preset = (session.equalizer if session else "") or settings().playback.equalizer
     state.values["eq"] = preset
     if preset != "flat":
-        ipc.send("af", "set", PRESETS[preset])
+        ipc.send("af", "set", graph(preset))
     start = session.position if session else 0
     last = time.monotonic()
     deadline = last + PIPE_START_TIMEOUT if pipe else None
@@ -196,6 +198,7 @@ def control(player, t, m, *, pipe=False):
 
     for key in (
         "e",
+        "E",
         "x",
         "l",
         "f",
@@ -261,6 +264,17 @@ def control(player, t, m, *, pipe=False):
     while True:
         app.run()
         q = active.get()
+        if state.outcome == "eq":
+            from .equalizer import CHOICES, apply, label
+            from .picker import pick
+
+            try:
+                preset = pick("Equalizer", CHOICES, [label(name) for name in CHOICES])
+                apply(preset, state, ipc.send, q)
+            except (KeyboardInterrupt, EOFError):
+                pass
+            state.outcome = ""
+            continue
         if state.outcome == "download":
             from .downloads import download
 

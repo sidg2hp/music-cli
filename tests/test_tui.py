@@ -108,7 +108,7 @@ def test_equalizer():
     calls = []
     q = Queue([])
     s = State()
-    for name in ("bass", "voice", "bright", "flat"):
+    for name in ("bass-boost", "balanced", "treble-boost", "smooth", "voice", "custom", "flat"):
         cycle(s, lambda *args: calls.append(args), q)
         assert q.equalizer == s.values["eq"] == name
         assert calls[-1] == ("af", "set", PRESETS[name])
@@ -186,5 +186,5 @@ def test_keyboard(monkeypatch):
             assert control(player, Track("test:1", "Demo"), Media("flac", "")) == "quit"
     finally:
         full.reset(token)
-    assert ("af", "set", PRESETS["bass"]) in calls
+    assert ("af", "set", PRESETS["bass-boost"]) in calls
     assert ("cycle", "mute") in calls and ("cycle", "pause") in calls
