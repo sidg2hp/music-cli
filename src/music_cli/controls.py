@@ -12,6 +12,7 @@ from .queueing import active, browse
 from .screen import PALETTES, frame, full, theme
 from .state import State
 from .storage import checkpoint, record
+from .timing import mark
 from .view import render
 
 
@@ -51,7 +52,10 @@ def command(key, state, send):
         state.outcome = "quit"
 
 
-def control(player, t, m):
+PIPE_START_TIMEOUT = 20.0
+
+
+def control(player, t, m, *, pipe=False):
     state = State({"video-available": t.kind == "video" or bool(m.height)})
     ipc = player.ipc
     for i, name in enumerate(
@@ -69,6 +73,7 @@ def control(player, t, m):
         ipc.send("af", "set", PRESETS[preset])
     start = session.position if session else 0
     last = time.monotonic()
+    deadline = last + PIPE_START_TIMEOUT if pipe else None
 
     def save():
         if session and state.loaded:
@@ -84,11 +89,14 @@ def control(player, t, m):
     server = service.get()
 
     def pump():
-        nonlocal last, start
+        nonlocal last, start, deadline
         while not state.outcome:
             try:
                 event = ipc.events.get_nowait()
+                was_started = state.started
                 state.update(event)
+                if state.started and not was_started:
+                    mark("playing")
                 if state.outcome == "error":
                     from .ui import notice
 
@@ -102,6 +110,16 @@ def control(player, t, m):
                     announce(t)
             except queue.Empty:
                 break
+        if deadline is not None and not state.outcome:
+            if state.started:
+                deadline = None
+            elif state.values.get("pause"):
+                deadline = time.monotonic() + PIPE_START_TIMEOUT
+            elif time.monotonic() >= deadline:
+                from .ui import notice
+
+                notice("Timed out waiting for piped audio.", True)
+                state.outcome = "error"
         if server and not state.outcome:
             server.poll(state, t, ipc.send)
         if state.loaded and start and state.values.get("seekable") is True:
@@ -113,19 +131,33 @@ def control(player, t, m):
         if player.proc.poll() is not None:
             state.outcome = "quit"
 
+    def finish():
+        if state.outcome == "error" and not state.started:
+            return "error"
+        save()
+        if state.loaded:
+            record(t, state.values.get("time-pos") or 0)
+        if state.outcome == "error" and t.id.startswith("ytmusic:track:"):
+            raise MusicError("Stream interrupted after playback started.")
+        return state.outcome
+
     if not (sys.stdin.isatty() and sys.stdout.isatty()):
         from .worker import runtime
 
         while not state.outcome:
             pump()
-            if server and server.startup and state.loaded and not state.outcome:
+            if (
+                server
+                and server.startup
+                and state.loaded
+                and (not pipe or state.started)
+                and not state.outcome
+            ):
                 (runtime() / server.startup).touch()
                 server.startup = None
+                server.start_limit = None
             time.sleep(0.05)
-        save()
-        if state.loaded:
-            record(t, state.values.get("time-pos") or 0)
-        return state.outcome
+        return finish()
     if settings().playback.auto_lyrics and t.id.startswith(
         ("ytmusic:", "audius:", "jamendo:", "archive:")
     ):
@@ -249,7 +281,4 @@ def control(player, t, m):
         state.outcome = "" if result == "continue" else result
         if state.outcome:
             break
-    save()
-    if state.loaded:
-        record(t, state.values.get("time-pos") or 0)
-    return state.outcome
+    return finish()

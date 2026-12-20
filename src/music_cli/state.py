@@ -7,6 +7,7 @@ from typing import Any
 class State:
     values: dict[str, Any] = field(default_factory=dict)
     loaded: bool = False
+    started: bool = False
     outcome: str = ""
     help: bool = False
 
@@ -26,6 +27,8 @@ class State:
                     self.values["failure"] = "host lookup failed"
             case "property-change":
                 self.values[event["name"]] = event.get("data")
+                if event["name"] == "time-pos" and (event.get("data") or 0) > 0:
+                    self.started = True
             case "client-message":
                 if event.get("args") == ["music-next"]:
                     self.outcome = "next"

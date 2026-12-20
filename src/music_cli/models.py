@@ -13,6 +13,7 @@ class Media:
     estimated: bool = False
     user_agent: str = field(default="", repr=False)
     format_id: str = ""
+    ext: str = ""
 
     @property
     def lossless(self):

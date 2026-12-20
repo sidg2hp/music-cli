@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Reuse the selected format for forced YouTube Music pipe playback and retry a failed start once with a fresh lookup.
+- Add `music play --timings` for foreground startup diagnostics.
+- Bound background stream resolution and wait for piped playback to advance before reporting success.
+
 ## 0.7 preview
 
 - Added automatic audio fallback, playback diagnostics and an offline tone test.

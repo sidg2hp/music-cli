@@ -10,17 +10,19 @@ from .models import Media, Track
 from .player import Player
 from .providers import Registry
 from .streams import Preload, audio_pipe
+from .timing import mark
 from .ui import notice
 
 prepared: ContextVar[Preload | None] = ContextVar("prepared", default=None)
 
 
-def listen(track: Track, media: Media, *, pipe=False) -> str:
+def listen(track: Track, media: Media, *, pipe=False, reuse=False) -> str:
     from .queueing import active
 
     q = active.get()
+    mark("pipe-reuse" if reuse else "pipe-fresh" if pipe else "direct")
     with (
-        audio_pipe(track, media) if pipe else nullcontext(None) as stream,
+        audio_pipe(track, media, reuse=reuse) if pipe else nullcontext(None) as stream,
         Player(
             q.volume if q else settings().playback.volume,
             track.kind == "video",
@@ -33,7 +35,10 @@ def listen(track: Track, media: Media, *, pipe=False) -> str:
         if track.license_url:
             notice(track.license_url)
         notice(track.label() + " " + track.link + "\n" + describe(media))
-        return control(player, track, media)
+        result = control(player, track, media, pipe=pipe)
+        if result == "error":
+            mark("start-error")
+        return result
 
 
 def play_one(sources: Registry, t: Track, quality: str) -> str:
@@ -49,13 +54,15 @@ def play_one(sources: Registry, t: Track, quality: str) -> str:
         options = preload.take(t.id) if preload else []
         if not options:
             options = asyncio.run(provider.formats(t))
+        mark("resolved")
         m = choose(options, quality, t.duration)
         if preload and q and q.repeat != "track" and q.index + 1 < len(q.tracks):
             following = q.tracks[q.index + 1]
             if following.id.startswith("ytmusic:track:"):
                 preload.begin(following.id)
         if t.id.startswith("ytmusic:track:"):
-            if settings().playback.transport == "auto":
+            forced = settings().playback.transport == "pipe"
+            if not forced:
                 result = listen(t, m)
                 if result != "error":
                     return result
@@ -67,6 +74,11 @@ def play_one(sources: Registry, t: Track, quality: str) -> str:
                         if result != "error":
                             return result
             notice("Streaming through yt-dlp. Seeking may be unavailable.")
+            if forced and m.ext and m.url.startswith("https://"):
+                result = listen(t, m, pipe=True, reuse=True)
+                if result != "error":
+                    return result
+                notice("Refreshing the selected audio format…")
             result = listen(t, m, pipe=True)
             if result == "error":
                 raise MusicError(
