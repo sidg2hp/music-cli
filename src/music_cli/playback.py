@@ -1,4 +1,5 @@
 import asyncio
+import sys
 from contextlib import nullcontext
 from contextvars import ContextVar
 
@@ -34,7 +35,8 @@ def listen(track: Track, media: Media, *, pipe=False, reuse=False) -> str:
         player.ipc.send("loadfile", "fd://0" if pipe else media.url, "replace", request_id=1)
         if track.license_url:
             notice(track.license_url)
-        notice(track.label() + " " + track.link + "\n" + describe(media))
+        if not (sys.stdin.isatty() and sys.stdout.isatty()):
+            notice(track.label() + " " + track.link + "\n" + describe(media))
         result = control(player, track, media, pipe=pipe)
         if result == "error":
             mark("start-error")

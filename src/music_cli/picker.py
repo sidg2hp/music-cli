@@ -52,7 +52,9 @@ def pick[T](title: str, items: list[T], labels: list[str]) -> T:
             ]
         )
     )
-    index: int | None = Application(layout=layout, key_bindings=kb, full_screen=False).run()
+    index: int | None = Application(
+        layout=layout, key_bindings=kb, full_screen=False, erase_when_done=True
+    ).run()
     if not index:
         raise KeyboardInterrupt
     return items[index - 1]

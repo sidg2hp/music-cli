@@ -4,11 +4,10 @@ import os
 from contextvars import ContextVar
 
 from prompt_toolkit.formatted_text import FormattedText
-from prompt_toolkit.utils import get_cwidth
 
 from .audio import describe
 from .config import settings
-from .view import clock
+from .view import clip, clock, lyric_rows
 
 full = ContextVar("full", default=False)
 ACCENT = "fg:#65e4c5 bold"
@@ -23,26 +22,12 @@ PALETTES = {
 }
 
 
-ASCII = str.maketrans("━─▶·←→↑↓…▁▂▃▄▅▆▇█", "#->-<>^v.12345678")
+ASCII = str.maketrans("—♪━─▶·←→↑↓…▁▂▃▄▅▆▇█", "-*#->-<>^v.12345678")
 
 
 def theme():
     cfg = settings()
     return "mono" if "NO_COLOR" in os.environ or not cfg.colors else cfg.interface.theme
-
-
-def clip(value, width):
-    value = "".join(c if c.isprintable() else " " for c in str(value))
-    if width <= 0:
-        return ""
-    if get_cwidth(value) <= width:
-        return value
-    end = 0
-    for i, c in enumerate(value):
-        end += get_cwidth(c)
-        if end >= width:
-            return value[:i] + "…"
-    return value
 
 
 def frame(t, m, state, q, width, height):
@@ -57,6 +42,15 @@ def frame(t, m, state, q, width, height):
     plain = v.get("ascii", False)
     if plain or v.get("theme") == "mono":
         art = None
+    if v.get("lyrics") and not state.help:
+        words, details = lyric_rows(t, m, state, q, inner)
+        if plain:
+            words, details = words.translate(ASCII), details.translate(ASCII)
+        lyric_view = FormattedText([(title, margin + words)])
+        if height > 1:
+            lyric_view.append((accent, "\n" + margin + details))
+            lyric_view.append(("", "\n" * (height - 2)))
+        return lyric_view
     if art:
         inner -= 23
     rows = []
@@ -86,9 +80,6 @@ def frame(t, m, state, q, width, height):
     spectrum = v.get("spectrum")
     if spectrum and height >= 12:
         line(spectrum if isinstance(spectrum, str) else spectrum.line(pos, inner), accent)
-    lyrics = v.get("lyrics")
-    if lyrics:
-        line(lyrics if isinstance(lyrics, str) else lyrics.current(pos), title)
     if v.get("favorite"):
         line(v["favorite"], accent)
     if art:
@@ -105,7 +96,7 @@ def frame(t, m, state, q, width, height):
             "n / p   Next / previous  s     Shuffle",
             "a       Add a song       Tab   Edit queue",
             "f       Favorite         d     Export",
-            "x       Spectrum         e     Equalizer",
+            "x       Spectrum         e / E Cycle / pick EQ",
             "l       Lyrics           v     Video",
             "r       Repeat           Esc   Back",
         ):

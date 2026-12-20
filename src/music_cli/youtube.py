@@ -125,8 +125,13 @@ class YouTube(Provider):
         if download or t.kind == "album":
             return []
         from .streams import resolve, variants
-        from .ui import notice
+        from .ui import console, notice
 
-        notice("Resolving YouTube Music stream for " + t.label())
-        rows = await asyncio.to_thread(resolve, t.id.rsplit(":", 1)[1])
+        uid = t.id.rsplit(":", 1)[1]
+        if console.is_terminal:
+            with console.status("Resolving audio…"):
+                rows = await asyncio.to_thread(resolve, uid)
+        else:
+            notice("Resolving YouTube Music stream for " + t.label())
+            rows = await asyncio.to_thread(resolve, uid)
         return variants(rows, t.kind == "video")

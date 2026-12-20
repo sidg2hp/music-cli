@@ -236,15 +236,17 @@ def control(player, t, m, *, pipe=False):
         if full.get():
             size = app.output.get_size()
             return frame(t, m, state, q, size.columns, size.rows)
+        if state.values.get("lyrics") and not state.help:
+            return render(t, m, state, q, max(1, app.output.get_size().columns - 1))
         return (
             render(t, m, state)
             + state.values.get("favorite", "")
             + f"  EQ {state.values['eq']}"
             + (f"   {q.index + 1}/{len(q.tracks)} · repeat {q.repeat}" if q else "")
             + (
-                "\n← → seek 5s · Shift 30s · ↑ ↓ volume · m mute\nv video (when available) · d export · r repeat · s shuffle · Esc back"
+                "\n← → seek 5s · Shift 30s · ↑ ↓ volume · m mute · e cycle · E pick EQ\nv video (when available) · d export · r repeat · s shuffle · Esc back"
                 if state.help
-                else "\nSpace pause · n/p skip · a add · Tab queue · l lyrics · h help · q quit"
+                else "\nSpace pause · n/p skip · e EQ · Tab queue · l lyrics · h help · q quit"
             )
         )
 
