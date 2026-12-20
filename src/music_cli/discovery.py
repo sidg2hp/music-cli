@@ -70,7 +70,7 @@ async def results(
             return []
         try:
             rows = await asyncio.wait_for(p.search(query, limit, kind), 15)
-            return [
+            valid = [
                 t
                 for t in rows
                 if isinstance(t, Track)
@@ -81,6 +81,9 @@ async def results(
                 and t.title.strip()
                 and isinstance(t.artist, str)
             ][:limit]
+            if kind == "track" and isinstance(p, YouTube):
+                return await p.expand_title(query, valid, limit)
+            return valid
         except Exception:  # noqa: BLE001 - isolate optional providers
             notice(f"{p.name} unavailable", True)
             return []
