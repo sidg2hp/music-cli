@@ -281,3 +281,36 @@ def test_radio_tracks_keep_provider_order(monkeypatch):
     playlist["tracks"][0] = {"videoId": "wrong"}
     monkeypatch.setattr("music_cli.recommend.related_tracks", lambda *args: [seed])
     assert mix_tracks(sources, seed, 1) == [seed]
+
+
+def test_whole_album_uses_release_id_across_recording_editions(monkeypatch):
+    from music_cli.albums import from_recording
+    from music_cli.providers import Registry
+
+    row = {"videoId": "seed", "title": "Second", "album": {"name": "Record", "id": "release"}}
+
+    def album(key):
+        assert key == "release"
+        return {
+            "title": "Record",
+            "tracks": [
+                {"title": "First", "videoId": "one"},
+                {"title": "Unavailable", "isAvailable": False, "videoId": "two"},
+                {"title": "Second", "videoId": "different"},
+            ],
+        }
+
+    client = SimpleNamespace(get_album=album)
+    monkeypatch.setitem(sys.modules, "ytmusicapi", SimpleNamespace(YTMusic=lambda: client))
+    provider = YouTube()
+    sources = Registry(ytmusic=provider)
+    seed = provider.parse(row, "track")
+    result = from_recording(sources, seed)
+    assert [t.title for t in result.tracks] == ["First", "Second"]
+    assert all(t.album_id == "ytmusic:album:release" for t in result.tracks)
+    seed.album_id = ""
+    client.get_watch_playlist = lambda **kw: {"tracks": [row]}
+    assert from_recording(sources, seed).id == result.id
+    client.get_watch_playlist = lambda **kw: {"tracks": [dict(row, videoId="unrelated")]}
+    with pytest.raises(MusicError, match="No album"):
+        from_recording(sources, seed)

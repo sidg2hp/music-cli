@@ -202,3 +202,12 @@ def test_mix_preview_and_play_once(songs, monkeypatch):
     assert played[0][2:] == ("best", "off", False)
     invoke("radio", "First", "--first")
     assert played[1][3:] == ("radio", False)
+
+
+def test_whole_album_from_second_track(songs, monkeypatch):
+    calls = []
+    monkeypatch.setattr("music_cli.__main__.run_queue", lambda *args: calls.append(args))
+    invoke("album", "Second", "--source", "local", "--from-track", "--first")
+    assert calls[0][1] == songs and calls[0][2:] == ("best", "off", False)
+    invoke("album", "Set", "--source", "local", "--first", "--list-only")
+    assert len(calls) == 1

@@ -26,7 +26,10 @@ class YouTube(Provider):
         artist = ", ".join(a["name"] for a in r.get("artists") or [] if a.get("name"))
         covers = r.get("thumbnails") or []
         album = r.get("album") or ""
+        album_id = ""
         if isinstance(album, dict):
+            if key_id := album.get("id"):
+                album_id = f"ytmusic:album:{key_id}"
             album = album.get("name", "")
         link = "https://music.youtube.com/" + ("browse/" if is_album else "watch?v=") + key
         cls = Album if is_album else Track
@@ -36,6 +39,7 @@ class YouTube(Provider):
             artist,
             album,
             str(r.get("year") or ""),
+            album_id=album_id,
             number=r.get("trackNumber") or 0,
             link=link,
             duration=int(r.get("duration_seconds") or r.get("lengthSeconds") or 0),
@@ -122,6 +126,18 @@ class YouTube(Provider):
                 continue
         return tracks
 
+    async def release_id(self, seed: Track) -> str:
+        if seed.album_id.startswith("ytmusic:album:"):
+            return seed.album_id
+        uid = seed.id.removeprefix("ytmusic:track:")
+        data = await asyncio.to_thread(self.client.get_watch_playlist, videoId=uid, limit=1)
+        rows = data.get("tracks")
+        if isinstance(rows, list) and rows and rows[0].get("videoId") == uid:
+            album = rows[0].get("album")
+            if isinstance(album, dict) and album.get("id"):
+                return "ytmusic:album:" + album["id"]
+        raise MusicError("No album linked to this recording. Try music album with a title.")
+
     async def edition(self, artist, title, song):
         rows = await asyncio.to_thread(
             self.client.search, f"{artist} {song}", filter="songs", limit=10
@@ -149,6 +165,7 @@ class YouTube(Provider):
             for entry in row["tracks"]:
                 if t := self.parse(entry, "track"):
                     t.album = album.title
+                    t.album_id = album.id
                     t.artist = t.artist or album.artist
                     t.artwork = t.artwork or album.artwork
                     t.year = t.year or album.year
