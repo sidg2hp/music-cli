@@ -8,7 +8,7 @@ from prompt_toolkit.layout import Layout, Window
 from prompt_toolkit.layout.controls import FormattedTextControl
 
 from .errors import MusicError
-from .queueing import active, browse
+from .queueing import ListeningRequest, active, browse
 from .screen import PALETTES, frame, full, theme
 from .state import State
 from .storage import checkpoint, record
@@ -69,6 +69,7 @@ def control(player, t, m, *, pipe=False):
     from .equalizer import graph
 
     session = active.get()
+    pending: ListeningRequest | None = None
     preset = (session.equalizer if session else "") or settings().playback.equalizer
     state.values["eq"] = preset
     if preset != "flat":
@@ -80,7 +81,9 @@ def control(player, t, m, *, pipe=False):
     def save():
         if session and state.loaded:
             session.position = (
-                0 if state.outcome == "finished" else state.values.get("time-pos") or 0
+                0
+                if state.outcome in {"finished", "jump"}
+                else state.values.get("time-pos") or 0
             )
             if state.values.get("volume") is not None:
                 session.volume = int(state.values["volume"])
@@ -91,7 +94,7 @@ def control(player, t, m, *, pipe=False):
     server = service.get()
 
     def pump():
-        nonlocal last, start, deadline
+        nonlocal last, start, deadline, pending
         while not state.outcome:
             try:
                 event = ipc.events.get_nowait()
@@ -112,6 +115,12 @@ def control(player, t, m, *, pipe=False):
                     announce(t)
             except queue.Empty:
                 break
+        if pending and session and not state.outcome and not pending.worker.is_alive():
+            pending.apply(session, state)
+            pending = None
+            state.values["message_until"] = time.monotonic() + 4
+        if time.monotonic() >= state.values.get("message_until", float("inf")):
+            state.values.pop("message", None)
         if deadline is not None and not state.outcome:
             if state.started:
                 deadline = None
@@ -182,6 +191,13 @@ def control(player, t, m, *, pipe=False):
     keys = KeyBindings()
 
     def handle(event):
+        nonlocal pending
+        key = event.key_sequence[0].key
+        if key in ("A", "M") and session and not pending:
+            pending = ListeningRequest(t, album=key == "A")
+            state.values.pop("message_until", None)
+            state.values["message"] = "Loading album…" if key == "A" else "Building mix…"
+            return
         if event.key_sequence[0].key == "x" and full.get():
             from .spectrum import toggle
 
@@ -199,6 +215,8 @@ def control(player, t, m, *, pipe=False):
     for key in (
         "e",
         "E",
+        "A",
+        "M",
         "x",
         "l",
         "f",
@@ -240,13 +258,14 @@ def control(player, t, m, *, pipe=False):
             return render(t, m, state, q, max(1, app.output.get_size().columns - 1))
         return (
             render(t, m, state)
+            + (" · " + state.values["message"] if state.values.get("message") else "")
             + state.values.get("favorite", "")
             + f"  EQ {state.values['eq']}"
             + (f"   {q.index + 1}/{len(q.tracks)} · repeat {q.repeat}" if q else "")
             + (
-                "\n← → seek 5s · Shift 30s · ↑ ↓ volume · m mute · e cycle · E pick EQ\nv video (when available) · d export · r repeat · s shuffle · Esc back"
+                "\n← → seek 5s · Shift 30s · ↑ ↓ volume · e cycle · E pick EQ\nA album · M mix · a add · m mute · v video · d export · r repeat · s shuffle"
                 if state.help
-                else "\nSpace pause · n/p skip · e EQ · Tab queue · l lyrics · h help · q quit"
+                else "\nSpace pause · n/p skip · e EQ · A album · M mix · l lyrics · h help · q quit"
             )
         )
 

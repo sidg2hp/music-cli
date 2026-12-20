@@ -80,6 +80,8 @@ def frame(t, m, state, q, width, height):
     spectrum = v.get("spectrum")
     if spectrum and height >= 12:
         line(spectrum if isinstance(spectrum, str) else spectrum.line(pos, inner), accent)
+    if v.get("message"):
+        line(v["message"], accent)
     if v.get("favorite"):
         line(v["favorite"], accent)
     if art:
@@ -94,6 +96,7 @@ def frame(t, m, state, q, width, height):
             "Space   Pause / play     ← →   Seek 5s     Shift 30s",
             "↑ ↓     Volume           m     Mute",
             "n / p   Next / previous  s     Shuffle",
+            "A       Whole album      M     Mix",
             "a       Add a song       Tab   Edit queue",
             "f       Favorite         d     Export",
             "x       Spectrum         e / E Cycle / pick EQ",
@@ -116,7 +119,7 @@ def frame(t, m, state, q, width, height):
                 + f"{i + 1:02}   {item.title}    {item.artist}",
                 title if i == q.index else dim,
             )
-    footer = "q quit · h help · Space play/pause · Tab queue · x spectrum · l lyrics"
+    footer = "q quit · h help · Space play/pause · Tab queue · A album · M mix · l lyrics"
     rows = rows[: max(0, height - 1)]
     while len(rows) < height - 1:
         line()

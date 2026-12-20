@@ -41,6 +41,8 @@ def lyric_rows(t, m, state, q, width):
     optional = [volume, "EQ " + label(v.get("eq", "flat"))]
     if q and len(q.tracks) > 1:
         optional.append(f"{q.index + 1}/{len(q.tracks)}")
+    if v.get("message"):
+        optional.insert(0, v["message"])
     if v.get("favorite"):
         optional.insert(0, v["favorite"].strip(" ·"))
     optional.extend([m.codec.upper(), "h help", "q quit"])

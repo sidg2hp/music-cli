@@ -98,3 +98,47 @@ def browse(q: Queue, action: str):
         q.original = None
         q.index = 0
     return "continue"
+
+
+class ListeningRequest:
+    """Resolve a replacement queue off the input thread. Only the player applies it."""
+
+    def __init__(self, seed: Track, album: bool):
+        import threading
+
+        self.seed = seed
+        self.album = album
+        self.tracks: list[Track] = []
+        self.worker = threading.Thread(target=self.lookup, daemon=True)
+        self.worker.start()
+
+    def lookup(self):
+        from .albums import from_recording
+        from .discovery import registry
+        from .recommend import mix_tracks
+
+        try:
+            sources = registry()
+            if self.album:
+                self.tracks = from_recording(sources, self.seed).tracks
+            elif related := mix_tracks(sources, self.seed, 25):
+                self.tracks = [self.seed, *related]
+        except Exception:
+            # The current queue stays intact if this optional lookup fails.
+            return
+
+    def apply(self, q: Queue, state):
+        if not self.tracks or q.tracks[q.index] is not self.seed:
+            state.values["message"] = "Album unavailable" if self.album else "No mix found"
+            return
+        q.tracks = self.tracks
+        q.index = 0
+        q.original = None
+        q.failures = 0
+        q.repeat = "off"
+        if q.quality == "ask":
+            q.quality = "best"
+        if self.album:
+            state.outcome = "jump"
+        else:
+            state.values["message"] = f"Mix · {len(q.tracks)} songs"

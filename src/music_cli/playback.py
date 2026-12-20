@@ -161,7 +161,7 @@ def run_queue(sources, tracks, quality, repeat="off", shuffle=False, session=Non
                 ):
                     action = continuous(q)
                 else:
-                    action = play_one(sources, track, quality)
+                    action = play_one(sources, track, q.quality)
             except Exception:  # noqa: BLE001
                 if len(q.tracks) == 1:
                     raise
