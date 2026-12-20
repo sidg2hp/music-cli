@@ -1,11 +1,13 @@
 import asyncio
 
+from .audio import queue_quality
 from .config import settings
 from .discovery import registry, results
 from .errors import MusicError
 from .models import Track
 from .picker import pick
 from .ui import notice
+from .youtube import YouTube
 
 
 def artist(query: str, source: str = ""):
@@ -58,7 +60,19 @@ def related_tracks(sources, seed: Track, limit: int):
     return sorted(by_id.values(), key=lambda t: (-rank(t), t.disc, t.number, t.title))[:limit]
 
 
-def station(query, source, limit):
+def mix_tracks(sources, seed, limit):
+    provider = sources.source(seed.id)
+    if isinstance(provider, YouTube):
+        try:
+            tracks = asyncio.run(provider.radio_tracks(seed, limit))
+        except Exception:  # Song radio is optional. Keep metadata discovery available.
+            tracks = []
+        if tracks:
+            return tracks
+    return related_tracks(sources, seed, limit)
+
+
+def station(query, source, limit, *, first=False, use_radio=False):
     if not 1 <= limit <= 100:
         raise MusicError("Choose a limit between 1 and 100.")
     sources = registry()
@@ -66,8 +80,8 @@ def station(query, source, limit):
     rows = [
         t for t in rows if t.kind == "track" and "play" in sources.source(t.id).capabilities
     ]
-    seed = pick("Start with", rows, [t.label() for t in rows])
-    related = related_tracks(sources, seed, limit)
+    seed = rows[0] if first and rows else pick("Start with", rows, [t.label() for t in rows])
+    related = (mix_tracks if use_radio else related_tracks)(sources, seed, limit)
     if not related:
         raise MusicError("No related tracks. Try a song with artist, album or genre metadata.")
     return sources, seed, related
@@ -87,15 +101,43 @@ def radio(
     background: bool = False,
     once: bool = False,
     quality: str = "",
+    first: bool = False,
+    list_only: bool = False,
 ):
-    """Start with a seed and shuffle related tracks from the same source."""
+    """Start with a seed and continue with related songs. Reshuffle at the end."""
     from .commands import start
     from .playback import run_queue
 
-    sources, seed, related = station(query, source, limit)
+    sources, seed, related = station(query, source, limit, first=first, use_radio=True)
     tracks = [seed, *related]
+    if list_only:
+        for i, t in enumerate(tracks, 1):
+            notice(f"{i:02}. {t.label()}   {t.id}")
+        return
     mode = "off" if once else "radio"
-    quality = quality or settings().playback.quality
+    quality = quality or queue_quality()
     if background:
-        return start(sources, tracks, quality, mode, True)
-    return run_queue(sources, tracks, quality, mode, True)
+        return start(sources, tracks, quality, mode, False)
+    return run_queue(sources, tracks, quality, mode, False)
+
+
+def mix(
+    query: str,
+    source: str = "",
+    limit: int = 25,
+    first: bool = False,
+    list_only: bool = False,
+    background: bool = False,
+    quality: str = "",
+):
+    """Play one ordered mix, starting with the selected recording."""
+    return radio(
+        query,
+        source,
+        limit,
+        background,
+        once=True,
+        quality=quality,
+        first=first,
+        list_only=list_only,
+    )

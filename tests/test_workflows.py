@@ -191,3 +191,14 @@ def test_stats(songs):
     assert "3 plays" in invoke("stats")
     invoke("history", "clear", input="y\n")
     assert json.loads(invoke("stats", "--json"))["plays"] == 0
+
+
+def test_mix_preview_and_play_once(songs, monkeypatch):
+    assert "02. Second" in invoke("mix", "First", "--source", "local", "--list-only")
+    played = []
+    monkeypatch.setattr("music_cli.playback.run_queue", lambda *a: played.append(a))
+    invoke("mix", "First", "--first", "--limit", "1")
+    assert [t.title for t in played[0][1]] == ["First", "Second"]
+    assert played[0][2:] == ("best", "off", False)
+    invoke("radio", "First", "--first")
+    assert played[1][3:] == ("radio", False)

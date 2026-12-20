@@ -20,7 +20,7 @@ from .lyrics import lyrics
 from .picker import pick
 from .playback import run_queue
 from .playlists import app as playlists
-from .recommend import artist, radio, similar
+from .recommend import artist, mix, radio, similar
 from .storage import favorites, history, private, resume, stats
 from .timing import mark, measure
 from .ui import notice, plain
@@ -50,6 +50,7 @@ app.add_typer(playlists, name="playlist")
 app.command()(artist)
 app.command()(similar)
 app.command()(radio)
+app.command()(mix)
 app.command()(lyrics)
 register(app)
 app.command()(config)

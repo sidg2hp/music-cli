@@ -243,3 +243,41 @@ async def test_title_expansion_failure_keeps_primary_results(monkeypatch):
     monkeypatch.setitem(sys.modules, "ytmusicapi", SimpleNamespace(YTMusic=lambda: client))
     found = await results(Registry(ytmusic=YouTube()), "title")
     assert [t.artist for t in found] == ["one", "two"]
+
+
+def test_radio_tracks_keep_provider_order(monkeypatch):
+    from music_cli.models import Track
+    from music_cli.providers import Registry
+    from music_cli.recommend import mix_tracks
+
+    seed = Track("ytmusic:track:abcdefghijk", "Seed", "Original")
+    row = {
+        "videoId": "12345678901",
+        "title": "Next",
+        "length": "3:04",
+        "artists": [{"name": "Elsewhere"}],
+    }
+    playlist = {
+        "tracks": [
+            {"videoId": "abcdefghijk"},
+            {},
+            None,
+            dict(row, videoType="MUSIC_VIDEO_TYPE_OMV"),
+            dict(row, isAvailable=False),
+            row,
+            row,
+            dict(row, videoId="12345678902", title="Last"),
+        ]
+    }
+    client = SimpleNamespace(get_watch_playlist=lambda **kw: playlist)
+    monkeypatch.setitem(sys.modules, "ytmusicapi", SimpleNamespace(YTMusic=lambda: client))
+    sources = Registry(ytmusic=YouTube())
+    tracks = mix_tracks(sources, seed, 2)
+    assert [(t.title, t.artist, t.duration) for t in tracks] == [
+        ("Next", "Elsewhere", 184),
+        ("Last", "Elsewhere", 184),
+    ]
+    assert len(mix_tracks(sources, seed, 1)) == 1
+    playlist["tracks"][0] = {"videoId": "wrong"}
+    monkeypatch.setattr("music_cli.recommend.related_tracks", lambda *args: [seed])
+    assert mix_tracks(sources, seed, 1) == [seed]

@@ -1,6 +1,7 @@
 """YouTube Music search and playback of available public recordings."""
 
 import asyncio
+import re
 
 from .errors import MusicError
 from .matching import normalize
@@ -82,6 +83,44 @@ class YouTube(Provider):
             additions = []
         others = [t for t in tracks if normalize(t.title) != title]
         return (exact[:2] + additions + exact[2:] + others)[:limit]
+
+    async def radio_tracks(self, seed: Track, limit: int) -> list[Track]:
+        """Use the provider's song radio, keeping its order and excluding videos."""
+        uid = seed.id.removeprefix("ytmusic:track:")
+        playlist = await asyncio.to_thread(
+            self.client.get_watch_playlist, videoId=uid, radio=True, limit=limit + 1
+        )
+        rows = playlist.get("tracks")
+        if not isinstance(rows, list) or not rows or rows[0].get("videoId") != uid:
+            return []
+        seen = {uid}
+        tracks = []
+        for row in rows[1:]:
+            try:
+                key = row.get("videoId")
+                if (
+                    not isinstance(key, str)
+                    or key in seen
+                    or not re.fullmatch(r"[A-Za-z0-9_-]{11}", key)
+                    or row.get("videoType") not in (None, "MUSIC_VIDEO_TYPE_ATV")
+                ):
+                    continue
+                track = self.parse(row, "track")
+                if not track or not track.title.strip():
+                    continue
+                length = row.get("length") or ""
+                if not track.duration and re.fullmatch(
+                    r"(?:[0-9]+:)?[0-9]+:[0-5][0-9]", length
+                ):
+                    for n in length.split(":"):
+                        track.duration = track.duration * 60 + int(n)
+                tracks.append(track)
+                seen.add(key)
+                if len(tracks) == limit:
+                    break
+            except (KeyError, TypeError, AttributeError, ValueError):
+                continue
+        return tracks
 
     async def edition(self, artist, title, song):
         rows = await asyncio.to_thread(
