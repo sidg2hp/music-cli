@@ -68,6 +68,12 @@ music config set playback.gapless true
   for at most ten minutes of reuse. A changed queue or failure falls back to
   normal lookup. This does not make online playback gapless.
 - Set playback.transport to pipe to skip direct YouTube audio playback.
-  The default auto mode preserves seeking where possible.
+  This reuses the selected HTTPS format in memory. If it fails before playback
+  advances, yt-dlp makes one fresh attempt with the same format ID. Missing
+  format metadata can require starting with the fresh lookup. Each pipe attempt
+  allows 20 seconds for initial progress after mpv starts. Pausing suspends this
+  timeout. Background startup also has a 35-second worker deadline.
+  The default auto mode preserves seeking where possible and still uses a
+  fresh lookup after direct playback fails. Piped playback can limit seeking.
 - Set playback.auto_lyrics to true to request synchronized lyrics automatically
   for supported public streams. This contacts LRCLIB. See the command reference.

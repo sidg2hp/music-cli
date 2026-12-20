@@ -45,6 +45,32 @@ Search and history JSON are arrays. Doctor returns a map of capability checks.
 Application failures return exit code 1 and JSON diagnostics on stderr in JSON
 mode. CLI syntax errors use Typer's standard exit code 2.
 
+## Diagnose a slow start
+
+Run a foreground track with an exact ID and explicit quality to exclude picker delays.
+
+```sh
+music play ytmusic:track:iXQUu5Dti4g --quality best --timings
+```
+
+The optional summary on stderr shows seconds since lookup began. Each number
+is cumulative. Subtract adjacent numbers to estimate the time between stages.
+The summary excludes program initialization. Waiting at a picker counts toward
+the next stage. It reports the first foreground start only.
+
+- `lookup` marks the end of the title search or ID lookup.
+- `resolved` means the player has the available formats.
+- `direct` passes a stream to mpv. `pipe-reuse` passes the selected format to
+  yt-dlp in memory. `pipe-fresh` asks yt-dlp to fetch the format again.
+- `start-error` marks a failed attempt. The player can try another transport.
+- `playing` means mpv reported a positive position. Check the output device
+  if you hear nothing. `stopped` or `failed` means startup ended before that point.
+
+If lookup or resolution is slow, check network access and run `music doctor`.
+If most of the wait comes after transport selection, compare the two
+[transport settings](configuration.md). The timing summary omits titles and
+stream URLs. Normal player output still includes track details.
+
 ## Background player
 
 Use `music play QUERY --background` or `music album QUERY --background --shuffle`.

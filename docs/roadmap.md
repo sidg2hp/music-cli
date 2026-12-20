@@ -31,4 +31,6 @@ The first ten pull requests cover the MVP. Each builds on the previous phase.
 
 14. [Public YouTube Music playback and Spotify track matching](https://github.com/sidg2hp/music-cli/pull/17) · merged.
 
-15. [Stream recovery, preloading, Spotify imports, ranking and lyrics](https://github.com/sidg2hp/music-cli/pull/18) · in review.
+15. [Stream recovery, preloading, Spotify imports, ranking and lyrics](https://github.com/sidg2hp/music-cli/pull/18) · merged.
+
+16. Faster forced pipe startup, bounded refresh and foreground timing diagnostics · in development.
