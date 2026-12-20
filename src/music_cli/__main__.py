@@ -177,8 +177,9 @@ def album(
     sources = registry()
     item = release(sources, query, source=source, first=first, from_track=from_track)
     quality = quality or queue_quality()
-    notice(item.label() + " " + item.link)
-    notice(listing(item))
+    if list_only or background or not (sys.stdin.isatty() and sys.stdout.isatty()):
+        notice(item.label() + " " + item.link)
+        notice(listing(item))
     if background and not list_only:
         return start(sources, item.tracks, quality, repeat, shuffle)
     if not list_only:

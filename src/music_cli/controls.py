@@ -169,9 +169,10 @@ def control(player, t, m, *, pipe=False):
                 server.start_limit = None
             time.sleep(0.05)
         return finish()
-    if settings().playback.auto_lyrics and t.id.startswith(
-        ("ytmusic:", "audius:", "jamendo:", "archive:")
-    ):
+    lyrics_enabled = session.lyrics_enabled if session else None
+    if lyrics_enabled is None:
+        lyrics_enabled = settings().playback.auto_lyrics
+    if lyrics_enabled and t.id.startswith(("ytmusic:", "audius:", "jamendo:", "archive:")):
         from .lyrics import toggle as show_lyrics
         from .storage import private
 
@@ -206,6 +207,8 @@ def control(player, t, m, *, pipe=False):
             from .lyrics import toggle
 
             toggle(t, state)
+            if session and not t.id.startswith("local:"):
+                session.lyrics_enabled = "lyrics" in state.values
         if event.key_sequence[0].key == "f":
             from .storage import favorite
 
@@ -278,6 +281,7 @@ def control(player, t, m, *, pipe=False):
             )
         ),
         full_screen=full.get(),
+        erase_when_done=True,
         key_bindings=keys,
         before_render=refresh,
         refresh_interval=0.1 if full.get() else 0.2,

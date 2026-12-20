@@ -23,8 +23,10 @@ def test_resume():
 
     q = Queue([Track("x", "X"), Track("y", "Y")], 1, position=15)
     q.shuffle()
+    q.lyrics_enabled = True
     checkpoint(q)
     restored = restore()
+    assert restored.lyrics_enabled is None
     restored.shuffle()
     assert restored.index == 1 and restored.position == 15
 

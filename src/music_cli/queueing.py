@@ -16,6 +16,10 @@ class Queue:
     quality: str = "ask"
     original: list[Track] | None = None
 
+    def __post_init__(self):
+        # The live lyrics toggle is not consent to fetch lyrics in a later session.
+        self.lyrics_enabled: bool | None = None
+
     def shuffle(self):
         import random
 
