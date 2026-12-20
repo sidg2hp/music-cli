@@ -75,7 +75,8 @@ def variants(rows, video=False):
                 channels=int(row.get("audio_channels") or 0),
                 height=int(row.get("height") or 0) if video else 0,
                 estimated=True,
-                format_id=str(row.get("format_id", "")),
+                format_id=str(row.get("format_id") or ""),
+                ext=row.get("ext") or "",
                 user_agent=(row.get("http_headers") or {}).get("User-Agent", ""),
             )
         )
@@ -86,11 +87,44 @@ def variants(rows, video=False):
     return found
 
 
+def selected_format(uid: str, media: Media) -> bytes:
+    # A single resolved HTTPS variant. Omit webpage_url to prevent implicit
+    # re-extraction by yt-dlp. The queue owns the one permitted fresh retry.
+    row = {
+        "format_id": media.format_id,
+        "url": media.url,
+        "protocol": "https",
+        "ext": media.ext,
+        "acodec": media.codec,
+        "vcodec": "none",
+        "http_headers": {"User-Agent": media.user_agent} if media.user_agent else {},
+    }
+    return json.dumps(
+        {
+            "id": uid,
+            "title": uid,
+            "formats": [row],
+            "extractor": "youtube",
+            "extractor_key": "Youtube",
+        }
+    ).encode()
+
+
+def _send_selection(stream, payload):
+    try:
+        with stream:
+            stream.write(payload)
+    except OSError:
+        # An early exit closes stdout too. mpv reports the failed start.
+        pass
+
+
 @contextmanager
-def audio_pipe(track, media):
+def audio_pipe(track, media, *, reuse=False):
     if not re.fullmatch(r"[0-9A-Za-z_-]+", media.format_id):
         raise MusicError("Missing stream format ID.")
-    args = command(track.id.removeprefix("ytmusic:track:"))
+    uid = track.id.removeprefix("ytmusic:track:")
+    args = command(uid)
     args[args.index("--dump-single-json") : -1] = [
         "--quiet",
         "--no-progress",
@@ -99,10 +133,24 @@ def audio_pipe(track, media):
         "-o",
         "-",
     ]
+    if reuse:
+        args[-1:] = ["--load-info-json", "-"]
     proc = subprocess.Popen(
-        args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL
+        args,
+        stdin=subprocess.PIPE if reuse else subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
     )
+    writer = None
     try:
+        if reuse:
+            # Let mpv and keyboard handling start even if the child stalls reading stdin.
+            writer = threading.Thread(
+                target=_send_selection,
+                args=(proc.stdin, selected_format(uid, media)),
+                daemon=True,
+            )
+            writer.start()
         yield proc.stdout
     finally:
         if proc.stdout:
@@ -114,6 +162,8 @@ def audio_pipe(track, media):
             except subprocess.TimeoutExpired:
                 proc.kill()
                 proc.wait()
+        if writer:
+            writer.join(timeout=1)
 
 
 class Preload:
