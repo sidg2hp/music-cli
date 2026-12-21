@@ -108,7 +108,7 @@ def test_equalizer():
     calls = []
     q = Queue([])
     s = State()
-    for name in ("bass", "voice", "bright", "flat"):
+    for name in ("bass-boost", "balanced", "treble-boost", "smooth", "voice", "custom", "flat"):
         cycle(s, lambda *args: calls.append(args), q)
         assert q.equalizer == s.values["eq"] == name
         assert calls[-1] == ("af", "set", PRESETS[name])
@@ -186,5 +186,39 @@ def test_keyboard(monkeypatch):
             assert control(player, Track("test:1", "Demo"), Media("flac", "")) == "quit"
     finally:
         full.reset(token)
-    assert ("af", "set", PRESETS["bass"]) in calls
+    assert ("af", "set", PRESETS["bass-boost"]) in calls
     assert ("cycle", "mute") in calls and ("cycle", "pause") in calls
+
+
+@pytest.mark.parametrize("width", [18, 42, 80, 115])
+def test_lyrics_first_in_both_views(width):
+    from music_cli.lyrics import Timeline
+    from music_cli.view import render
+
+    t = Track("local:x", "Blue " + "青" * 50, "Artist", duration=210)
+    m = Media("opus", "")
+    s = State(
+        {
+            "lyrics": Timeline("[00:01]hello world\n[00:20]next"),
+            "volume": 64,
+            "eq": "smooth",
+            "time-pos": 12,
+            "art": [[("", "artwork")]],
+        },
+        loaded=True,
+    )
+    q = Queue([t] * 3)
+    for text in (
+        render(t, m, s, q, width),
+        fragment_list_to_text(frame(t, m, s, q, width, 22)).rstrip(),
+    ):
+        words, controls = text.splitlines()
+        assert words.strip().startswith("♪ hello")
+        assert "0:12" in controls and "QUEUE" not in text and "artwork" not in text
+        assert max(map(get_cwidth, text.splitlines())) <= width
+        if width >= 80:
+            assert "EQ Smooth" in controls and "64%" in controls and "1/3" in controls
+    s.values["time-pos"] = 25
+    assert render(t, m, s, q, width).startswith("♪ next")
+    s.help = True
+    assert "Space" in fragment_list_to_text(frame(t, m, s, q, 110, 30))

@@ -75,7 +75,7 @@ def _lrclib(track):
     response = httpx.get(
         "https://lrclib.net/api/search",
         params={"track_name": title, "artist_name": track.artist},
-        headers={"User-Agent": "music-cli/0.7 (https://github.com/sidg2hp/music-cli)"},
+        headers={"User-Agent": "music-cli/0.8 (https://github.com/sidg2hp/music-cli)"},
         timeout=6,
     )
     response.raise_for_status()

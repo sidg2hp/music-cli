@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.8 preview
+
+- Add named EQ presets, a custom three-band curve and a live chooser.
+- Put lyrics above one status row in both player views.
+- Start a mix or the entire album from a song. Use YouTube Music radio when available.
+- Improve ambiguous title search and fall back to recording-specific timed lyrics.
 
 - Reuse the selected format for forced YouTube Music pipe playback and retry a failed start once with a fresh lookup.
 - Add `music play --timings` for foreground startup diagnostics.

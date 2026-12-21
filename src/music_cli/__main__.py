@@ -8,18 +8,20 @@ from typing import Annotated
 import typer
 
 from .albums import listing, release
+from .audio import queue_quality
 from .cache import cache
 from .commands import register, start
 from .config import config, settings
 from .discovery import registry, results
 from .doctor import doctor
 from .downloads import download
+from .equalizer import eq
 from .errors import report
 from .lyrics import lyrics
 from .picker import pick
 from .playback import run_queue
 from .playlists import app as playlists
-from .recommend import artist, radio, similar
+from .recommend import artist, mix, radio, similar
 from .storage import favorites, history, private, resume, stats
 from .timing import mark, measure
 from .ui import notice, plain
@@ -49,9 +51,11 @@ app.add_typer(playlists, name="playlist")
 app.command()(artist)
 app.command()(similar)
 app.command()(radio)
+app.command()(mix)
 app.command()(lyrics)
 register(app)
 app.command()(config)
+app.command()(eq)
 app.command()(cache)
 app.command()(history)
 app.command()(stats)
@@ -165,16 +169,21 @@ def album(
     quality: str = "",
     list_only: bool = False,
     background: bool = False,
+    source: str = "",
+    first: bool = False,
+    from_track: bool = False,
 ):
-    """Browse a release in disc order."""
+    """Play an entire release in order, by album name or from a song."""
     sources = registry()
-    item = release(sources, query)
-    notice(item.label() + " " + item.link)
-    notice(listing(item))
+    item = release(sources, query, source=source, first=first, from_track=from_track)
+    quality = quality or queue_quality()
+    if list_only or background or not (sys.stdin.isatty() and sys.stdout.isatty()):
+        notice(item.label() + " " + item.link)
+        notice(listing(item))
     if background and not list_only:
         return start(sources, item.tracks, quality, repeat, shuffle)
     if not list_only:
-        run_queue(sources, item.tracks, quality or settings().playback.quality, repeat, shuffle)
+        run_queue(sources, item.tracks, quality, repeat, shuffle)
 
 
 @app.command()
@@ -191,14 +200,12 @@ def tui(
 
     if playlist and (album_mode or query or source):
         raise typer.BadParameter("Use --playlist NAME on its own.")
-    if album_mode and source:
-        raise typer.BadParameter("Choose an album by its provider ID.")
     token = full.set(True)
     try:
         if playlist:
             return play_list(playlist, quality=quality)
         if album_mode:
-            return album(query or typer.prompt("Album"), quality=quality)
+            return album(query or typer.prompt("Album"), quality=quality, source=source)
         return play(query, source=source, quality=quality)
     finally:
         full.reset(token)

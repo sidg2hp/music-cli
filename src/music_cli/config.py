@@ -15,6 +15,9 @@ class Strict(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+Gain = Annotated[int, Field(ge=-12, le=12)]
+
+
 class Playback(Strict):
     volume: int = Field(default=80, ge=0, le=100)
     quality: str = Field(
@@ -26,7 +29,18 @@ class Playback(Strict):
     preload: bool = True
     auto_lyrics: bool = False
     transport: Literal["auto", "pipe"] = "auto"
-    equalizer: Literal["flat", "bass", "voice", "bright"] = "flat"
+    equalizer: Literal[
+        "flat",
+        "bass",
+        "voice",
+        "bright",
+        "balanced",
+        "bass-boost",
+        "treble-boost",
+        "smooth",
+        "custom",
+    ] = "flat"
+    eq_gains: tuple[Gain, Gain, Gain] = (0, 0, 0)
 
 
 class Search(Strict):
@@ -106,11 +120,17 @@ def config(
         ):
             raise typer.BadParameter("Unknown preference")
         target[field] = (
-            tomllib.loads("x=" + value)["x"] if isinstance(target[field], list) else value
+            tomllib.loads("x=" + value)["x"]
+            if isinstance(target[field], (list, tuple))
+            else value
         )
     else:
         raise typer.BadParameter("Use show, path, init (new file only) or set KEY VALUE")
-    encoded = tomli_w.dumps(Settings.model_validate(data).model_dump())
+    write_settings(Settings.model_validate(data))
+    notice(str(path()))
+
+
+def write_settings(cfg: Settings):
+    encoded = tomli_w.dumps(cfg.model_dump())
     path().with_suffix(".tmp").write_text(encoded, "utf8")
     path().with_suffix(".tmp").replace(path())
-    notice(str(path()))

@@ -95,3 +95,10 @@ def choose(formats: list[Media], quality: str, duration: int) -> Media:
             ],
         )
     return select(formats, quality)
+
+
+def queue_quality():
+    from .config import settings
+
+    preference = settings().playback.quality
+    return "best" if preference == "ask" else preference
